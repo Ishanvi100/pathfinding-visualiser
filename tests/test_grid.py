@@ -22,7 +22,7 @@ def test_width_at_limits_is_accepted(size):
     assert Grid(size, 10).width == size
 
 
-@pytest.mark.parametrize("size", [4, 101])
+@pytest.mark.parametrize("size", [0, 4, 101, 500])
 def test_width_outside_limits_is_rejected(size):
     with pytest.raises(ValueError):
         Grid(size, 10)
@@ -33,7 +33,7 @@ def test_height_at_limits_is_accepted(size):
     assert Grid(10, size).height == size
 
 
-@pytest.mark.parametrize("size", [4, 101])
+@pytest.mark.parametrize("size", [0, 4, 101, 500])
 def test_height_outside_limits_is_rejected(size):
     with pytest.raises(ValueError):
         Grid(10, size)
