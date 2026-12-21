@@ -11,6 +11,7 @@ COLOURS = {
     "frontier": "#FFE0B2",
     "visited": "#64A8E8",
     "path": "#FFE135",
+    "weightLabel": "#404040",
 }
 
 
@@ -21,22 +22,38 @@ class Visualiser:
         self.canvas = tk.Canvas(root, width=CANVAS_SIZE, height=CANVAS_SIZE, bg="white")
         self.canvas.pack()
         self.rectangles = {}
+        self.labels = {}
         self.drawGrid()
 
     def drawGrid(self):
-        cellWidth = CANVAS_SIZE / self.grid.width
-        cellHeight = CANVAS_SIZE / self.grid.height
+        self.cellWidth = CANVAS_SIZE / self.grid.width
+        self.cellHeight = CANVAS_SIZE / self.grid.height
         for x in range(self.grid.width):
             for y in range(self.grid.height):
-                node = self.grid.nodes[x][y]
-                x1 = x * cellWidth
-                y1 = y * cellHeight
+                x1 = x * self.cellWidth
+                y1 = y * self.cellHeight
                 rectangleId = self.canvas.create_rectangle(
-                    x1, y1, x1 + cellWidth, y1 + cellHeight,
-                    fill=self.getColour(node),
+                    x1, y1, x1 + self.cellWidth, y1 + self.cellHeight,
                     outline="grey",
                 )
                 self.rectangles[(x, y)] = rectangleId
+                self.updateCell(self.grid.nodes[x][y])
+
+    def updateCell(self, node):
+        position = (node.x, node.y)
+        self.canvas.itemconfig(self.rectangles[position], fill=self.getColour(node))
+
+        if node.cellType == "weighted":
+            if position not in self.labels:
+                self.labels[position] = self.canvas.create_text(
+                    (node.x + 0.5) * self.cellWidth,
+                    (node.y + 0.5) * self.cellHeight,
+                    text=str(node.weight),
+                    fill=COLOURS["weightLabel"],
+                    font=("Arial", int(self.cellHeight / 3)),
+                )
+        elif position in self.labels:
+            self.canvas.delete(self.labels.pop(position))
 
     def getColour(self, node):
         if node is self.grid.startNode:
