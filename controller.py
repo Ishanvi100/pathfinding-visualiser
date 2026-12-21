@@ -1,10 +1,13 @@
-from tkinter import messagebox
+from grid import Grid
 
 MODES = ["wall", "weight", "start", "end"]
 
 EDITING_SCREEN = 1
 VISUALISATION_SCREENS = (2, 3)
+
+START_PROMPT = "Place start & end, then press Run"
 EDIT_BLOCKED_MESSAGE = "Stop the visualisation to edit the grid"
+SIZE_NOT_A_NUMBER_MESSAGE = "Width and height must be whole numbers"
 
 
 class Controller:
@@ -13,12 +16,45 @@ class Controller:
         self.visualiser = visualiser
         self.mode = "wall"
         self.currentScreen = EDITING_SCREEN
+
         self.visualiser.canvas.bind("<Button-1>", self.handleGridClick)
+        self.visualiser.modeVar.trace_add("write", self.handleModeChange)
+        self.visualiser.clearButton.config(command=self.clearGrid)
+        self.visualiser.resizeButton.config(command=self.resizeGrid)
+        self.showPrompt()
 
     def setMode(self, mode):
         if mode not in MODES:
             raise ValueError(f"Invalid mode {mode!r}: must be one of {MODES}")
         self.mode = mode
+        if self.visualiser.modeVar.get() != mode:
+            self.visualiser.modeVar.set(mode)
+
+    def handleModeChange(self, *args):
+        self.setMode(self.visualiser.modeVar.get())
+
+    def clearGrid(self):
+        self.grid.clear()
+        self.visualiser.redrawAll()
+        self.showPrompt()
+
+    def resizeGrid(self):
+        try:
+            width = int(self.visualiser.widthEntry.get())
+            height = int(self.visualiser.heightEntry.get())
+        except ValueError:
+            self.showMessage(SIZE_NOT_A_NUMBER_MESSAGE)
+            return
+
+        try:
+            newGrid = Grid(width, height)
+        except ValueError as error:
+            self.showMessage(str(error))
+            return
+
+        self.grid = newGrid
+        self.visualiser.setGrid(newGrid)
+        self.showPrompt()
 
     def handleGridClick(self, event):
         x = int(event.x // self.visualiser.cellWidth)
@@ -37,6 +73,7 @@ class Controller:
         else:
             # Rule 4 (A4)
             self.applyMode(self.grid.nodes[x][y])
+            self.showPrompt()
             # A5: once Metrics exists in Iteration 5, clear self.comparisonResults
             # here, because the stored results no longer match the grid.
 
@@ -72,4 +109,7 @@ class Controller:
             self.visualiser.updateCell(changedNode)
 
     def showMessage(self, text):
-        messagebox.showwarning("Pathfinding Visualiser", text)
+        self.visualiser.setStatus(text)
+
+    def showPrompt(self):
+        self.visualiser.setStatus(START_PROMPT)
