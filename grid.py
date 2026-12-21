@@ -23,3 +23,56 @@ class Grid:
 
         self.startNode = None
         self.endNode = None
+
+    def isValidPosition(self, x, y):
+        return 0 <= x < self.width and 0 <= y < self.height
+
+    def getNeighbours(self, node):
+        neighbours = []
+        for dx, dy in [(0, -1), (1, 0), (0, 1), (-1, 0)]:
+            x = node.x + dx
+            y = node.y + dy
+            if not self.isValidPosition(x, y):
+                continue
+            neighbour = self.nodes[x][y]
+            if neighbour.cellType != "wall":
+                neighbours.append(neighbour)
+        return neighbours
+
+    def getNode(self, x, y):
+        if not self.isValidPosition(x, y):
+            raise ValueError(f"({x}, {y}) is outside the grid")
+        return self.nodes[x][y]
+
+    def setObstacle(self, x, y):
+        node = self.getNode(x, y)
+        if node is self.startNode or node is self.endNode:
+            raise ValueError("The start or end node can't be a wall")
+        node.setCellType("wall")
+
+    def setWeight(self, x, y):
+        node = self.getNode(x, y)
+        if node is self.startNode or node is self.endNode:
+            raise ValueError("The start or end node can't be weighted")
+        node.setCellType("weighted")
+
+    def setStart(self, x, y):
+        node = self.getNode(x, y)
+        if node is self.endNode:
+            raise ValueError("The start node can't be the same as the end node")
+        node.setCellType("empty")
+        self.startNode = node
+
+    def setEnd(self, x, y):
+        node = self.getNode(x, y)
+        if node is self.startNode:
+            raise ValueError("The end node can't be the same as the start node")
+        node.setCellType("empty")
+        self.endNode = node
+
+    def clear(self):
+        for column in self.nodes:
+            for node in column:
+                node.setCellType("empty")
+        self.startNode = None
+        self.endNode = None
