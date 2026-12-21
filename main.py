@@ -1,5 +1,6 @@
 import tkinter as tk
 
+from controller import Controller
 from grid import Grid
 from visualiser import Visualiser
 
@@ -17,7 +18,8 @@ def main():
     grid.setStart(2, 2)
     grid.setEnd(17, 17)
 
-    Visualiser(root, grid)
+    visualiser = Visualiser(root, grid)
+    Controller(grid, visualiser)
     root.mainloop()
 
 

@@ -1,28 +1,6 @@
-import tkinter as tk
-
-import pytest
-
 from grid import Grid
 from node import WEIGHTED_COST
 from visualiser import CANVAS_SIZE, COLOURS, Visualiser
-
-
-@pytest.fixture(scope="module")
-def window():
-    try:
-        window = tk.Tk()
-    except tk.TclError as error:
-        pytest.skip(f"Tk could not start: {error}")
-    window.withdraw()
-    yield window
-    window.destroy()
-
-
-@pytest.fixture
-def root(window):
-    yield window
-    for child in window.winfo_children():
-        child.destroy()
 
 
 def fillOf(visualiser, x, y):
