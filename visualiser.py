@@ -54,6 +54,7 @@ class Visualiser:
         self.root = root
         self.grid = grid
         self.buildControls()
+        self.buildPlaybackControls()
         self.canvas = tk.Canvas(root, width=CANVAS_SIZE, height=CANVAS_SIZE, bg="white")
         self.canvas.pack(padx=5)
         self.statusLabel = tk.Label(root, text="", anchor="w")
@@ -69,6 +70,7 @@ class Visualiser:
     def buildControls(self):
         controls = tk.Frame(self.root)
         controls.pack(fill="x", padx=5, pady=5)
+        self.editingControls = controls
 
         self.modeVar = tk.StringVar(self.root, value="wall")
         self.modeButtons = {}
@@ -96,6 +98,39 @@ class Visualiser:
         self.resizeButton = tk.Button(controls, text="Resize")
         self.resizeButton.pack(side="left", padx=(5, 0))
 
+        self.runButton = tk.Button(controls, text="Run", width=6)
+        self.runButton.pack(side="left", padx=(10, 0))
+
+    def buildPlaybackControls(self):
+        # Built now but not packed: they only appear on screen 2.
+        controls = tk.Frame(self.root)
+        self.playbackControls = controls
+
+        self.stepBackButton = tk.Button(controls, text="Step Back", width=10)
+        self.stepBackButton.pack(side="left")
+
+        self.stepForwardButton = tk.Button(controls, text="Step Forward", width=10)
+        self.stepForwardButton.pack(side="left", padx=(5, 0))
+
+        self.stepLabel = tk.Label(controls, text="")
+        self.stepLabel.pack(side="left", padx=(10, 0))
+
+    def showPlaybackControls(self):
+        self.editingControls.pack_forget()
+        self.playbackControls.pack(fill="x", padx=5, pady=5, before=self.canvas)
+
+    def showEditingControls(self):
+        self.playbackControls.pack_forget()
+        self.editingControls.pack(fill="x", padx=5, pady=5, before=self.canvas)
+
+    def updatePlayback(self):
+        lastStep = len(self.steps) - 1
+        self.stepLabel.config(text=self.stepText())
+        self.stepBackButton.config(state="normal" if self.currentStep > 0 else "disabled")
+        self.stepForwardButton.config(
+            state="normal" if self.currentStep < lastStep else "disabled"
+        )
+
     def setGrid(self, grid):
         self.grid = grid
         self.canvas.delete("all")
@@ -118,6 +153,7 @@ class Visualiser:
         self.state = displayStateAt(self.grid, self.steps, i, self.path)
         self.currentStep = i
         self.redrawAll()
+        self.updatePlayback()
 
     def stepForward(self):
         if self.currentStep is None or self.currentStep == len(self.steps) - 1:
@@ -132,6 +168,7 @@ class Visualiser:
             changed += self.path
         for node in changed:
             self.updateCell(node)
+        self.updatePlayback()
         return True
 
     def stepBack(self):

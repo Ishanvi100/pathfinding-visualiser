@@ -1,8 +1,10 @@
+from algorithms import BFS
 from grid import Grid
 
 MODES = ["wall", "weight", "start", "end"]
 
 EDITING_SCREEN = 1
+VISUALISATION_SCREEN = 2
 VISUALISATION_SCREENS = (2, 3)
 
 START_PROMPT = "Place start & end, then press Run"
@@ -21,7 +23,23 @@ class Controller:
         self.visualiser.modeVar.trace_add("write", self.handleModeChange)
         self.visualiser.clearButton.config(command=self.clearGrid)
         self.visualiser.resizeButton.config(command=self.resizeGrid)
+        self.visualiser.runButton.config(command=self.runAlgorithm)
+        self.visualiser.stepBackButton.config(command=self.visualiser.stepBack)
+        self.visualiser.stepForwardButton.config(command=self.visualiser.stepForward)
         self.showPrompt()
+
+    def runAlgorithm(self):
+        try:
+            steps, path = BFS().run(self.grid)
+        except ValueError as error:
+            # No start or end yet, so stay on the editing screen.
+            self.showMessage(str(error))
+            return
+
+        self.visualiser.loadRun(steps, path)
+        self.currentScreen = VISUALISATION_SCREEN
+        self.visualiser.showPlaybackControls()
+        self.showMessage("")
 
     def setMode(self, mode):
         if mode not in MODES:
