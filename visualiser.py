@@ -22,6 +22,19 @@ MODE_BUTTONS = [
     ("Set End", "end"),
 ]
 
+# Legend entries: (text, key in COLOURS). Colours come from COLOURS, so the
+# legend can never show a different colour from the grid.
+LEGEND = [
+    ("Start", "start"),
+    ("End", "end"),
+    ("Wall", "wall"),
+    ("Weighted (5)", "weighted"),
+    ("Frontier", "frontier"),
+    ("Visited", "visited"),
+    ("Path", "path"),
+]
+SWATCH_SIZE = 14
+
 MIN_SPEED = 50  # milliseconds between steps while playing
 MAX_SPEED = 2000
 DEFAULT_SPEED = 200
@@ -61,6 +74,7 @@ class Visualiser:
         self.buildPlaybackControls()
         self.canvas = tk.Canvas(root, width=CANVAS_SIZE, height=CANVAS_SIZE, bg="white")
         self.canvas.pack(padx=5)
+        self.buildLegend()
         self.statusLabel = tk.Label(root, text="", anchor="w")
         self.statusLabel.pack(fill="x", padx=5, pady=5)
         self.rectangles = {}
@@ -105,6 +119,28 @@ class Visualiser:
 
         self.runButton = tk.Button(controls, text="Run", width=6)
         self.runButton.pack(side="left", padx=(10, 0))
+
+    def buildLegend(self):
+        legend = tk.Frame(self.root)
+        legend.pack(fill="x", padx=5, pady=(5, 0))
+        self.legend = legend
+        self.legendSwatches = {}
+
+        for text, key in LEGEND:
+            swatch = tk.Canvas(
+                legend, width=SWATCH_SIZE, height=SWATCH_SIZE, highlightthickness=0,
+            )
+            swatch.create_rectangle(
+                0, 0, SWATCH_SIZE - 1, SWATCH_SIZE - 1,
+                fill=COLOURS[key], outline="grey",
+            )
+            swatch.pack(side="left", padx=(8, 3))
+            tk.Label(legend, text=text).pack(side="left")
+            self.legendSwatches[text] = swatch
+
+    def legendColour(self, text):
+        swatch = self.legendSwatches[text]
+        return swatch.itemcget(swatch.find_all()[0], "fill")
 
     def buildPlaybackControls(self):
         # Built now but not packed: they only appear on screen 2.
