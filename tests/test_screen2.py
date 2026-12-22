@@ -254,11 +254,83 @@ def test_real_timer_moves_forward_at_the_set_speed_even_after_pressing_play_twic
     grid, visualiser, controller = app
     placeStartAndEnd(grid, visualiser)
     visualiser.runButton.invoke()
-    controller.speed = 20
+    visualiser.speedScale.set(50)
     visualiser.playButton.invoke()
     controller.play()  # second press: must not double the speed
 
-    pumpEvents(visualiser.root, 200)
-    # One timer at 20 ms can manage at most 200 / 20 = 10 steps.
+    pumpEvents(visualiser.root, 500)
+    # One timer at 50 ms can manage at most 500 / 50 = 10 steps.
     # Two timers would get to about 20.
     assert 1 <= visualiser.currentStep <= 11
+
+
+# --- Speed slider ---
+
+def test_speed_slider_goes_from_50_to_2000_ms_and_starts_at_200(app):
+    _, visualiser, _ = app
+    scale = visualiser.speedScale
+    assert scale.master is visualiser.playbackControls
+    assert float(scale.cget("from")) == 50
+    assert float(scale.cget("to")) == 2000
+    assert visualiser.getSpeed() == 200
+
+
+@pytest.mark.parametrize("value, expected", [(10, 50), (50, 50), (750, 750), (2000, 2000), (5000, 2000)])
+def test_speed_slider_stays_inside_its_range(app, value, expected):
+    _, visualiser, _ = app
+    visualiser.speedScale.set(value)
+    assert visualiser.getSpeed() == expected
+
+
+def recordDelays(monkeypatch, root):
+    delays = []
+    realAfter = root.after
+
+    def after(delay, callback):
+        delays.append(delay)
+        return realAfter(delay, callback)
+
+    monkeypatch.setattr(root, "after", after)
+    return delays
+
+
+def test_play_uses_the_slider_value(app, monkeypatch):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+    delays = recordDelays(monkeypatch, visualiser.root)
+    visualiser.speedScale.set(1500)
+    visualiser.playButton.invoke()
+    assert delays == [1500]
+
+
+def test_changing_the_slider_mid_run_changes_the_next_step_straight_away(app, monkeypatch):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+    delays = recordDelays(monkeypatch, visualiser.root)
+    visualiser.playButton.invoke()
+
+    visualiser.speedScale.set(800)
+    visualiser.root.after_cancel(controller.afterId)
+    controller.playTick()
+    visualiser.speedScale.set(60)
+    visualiser.root.after_cancel(controller.afterId)
+    controller.playTick()
+
+    assert delays == [200, 800, 60]
+    assert controller.isPlaying()
+
+
+def test_real_timer_speeds_up_when_slider_moves_mid_run(app):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+    visualiser.speedScale.set(2000)
+    visualiser.playButton.invoke()
+    visualiser.speedScale.set(50)
+
+    pumpEvents(visualiser.root, 2600)
+    # The first step still waits the 2000 ms it was given, then the next
+    # steps use 50 ms, so there's time for several more steps, not just one.
+    assert visualiser.currentStep >= 5

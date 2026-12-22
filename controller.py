@@ -11,8 +11,6 @@ START_PROMPT = "Place start & end, then press Run"
 EDIT_BLOCKED_MESSAGE = "Stop the visualisation to edit the grid"
 SIZE_NOT_A_NUMBER_MESSAGE = "Width and height must be whole numbers"
 
-PLAY_SPEED = 200  # milliseconds between steps while playing
-
 
 class Controller:
     def __init__(self, grid, visualiser):
@@ -29,7 +27,6 @@ class Controller:
         self.visualiser.playButton.config(command=self.togglePlay)
         self.visualiser.stepBackButton.config(command=self.stepBack)
         self.visualiser.stepForwardButton.config(command=self.stepForward)
-        self.speed = PLAY_SPEED
         self.afterId = None
         self.showPrompt()
 
@@ -50,7 +47,7 @@ class Controller:
         if visualiser.currentStep == len(visualiser.steps) - 1:
             visualiser.showStep(0)
         visualiser.setPlaying(True)
-        self.afterId = visualiser.root.after(self.speed, self.playTick)
+        self.afterId = visualiser.root.after(visualiser.getSpeed(), self.playTick)
 
     def playTick(self):
         # This timer has fired, so its ID is no longer valid.
@@ -58,7 +55,8 @@ class Controller:
         visualiser = self.visualiser
         visualiser.stepForward()
         if visualiser.currentStep < len(visualiser.steps) - 1:
-            self.afterId = visualiser.root.after(self.speed, self.playTick)
+            # The slider is read again here, so a change takes effect on the next step.
+            self.afterId = visualiser.root.after(visualiser.getSpeed(), self.playTick)
         else:
             visualiser.setPlaying(False)
 

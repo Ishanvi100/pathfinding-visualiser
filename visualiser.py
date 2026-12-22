@@ -22,6 +22,10 @@ MODE_BUTTONS = [
     ("Set End", "end"),
 ]
 
+MIN_SPEED = 50  # milliseconds between steps while playing
+MAX_SPEED = 2000
+DEFAULT_SPEED = 200
+
 UNTOUCHED = "untouched"
 FRONTIER = "frontier"
 VISITED = "visited"
@@ -117,6 +121,16 @@ class Visualiser:
 
         self.stepLabel = tk.Label(controls, text="")
         self.stepLabel.pack(side="left", padx=(10, 0))
+
+        self.speedScale = tk.Scale(
+            controls, from_=MIN_SPEED, to=MAX_SPEED, orient="horizontal",
+            label="Speed (ms per step)", length=200, resolution=10,
+        )
+        self.speedScale.set(DEFAULT_SPEED)
+        self.speedScale.pack(side="right")
+
+    def getSpeed(self):
+        return int(self.speedScale.get())
 
     def showPlaybackControls(self):
         self.editingControls.pack_forget()
