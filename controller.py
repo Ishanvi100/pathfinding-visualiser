@@ -27,6 +27,7 @@ class Controller:
         self.visualiser.playButton.config(command=self.togglePlay)
         self.visualiser.stepBackButton.config(command=self.stepBack)
         self.visualiser.stepForwardButton.config(command=self.stepForward)
+        self.visualiser.stopButton.config(command=self.stop)
         self.afterId = None
         self.showPrompt()
 
@@ -86,6 +87,13 @@ class Controller:
         self.currentScreen = VISUALISATION_SCREEN
         self.visualiser.showPlaybackControls()
         self.showMessage("")
+
+    def stop(self):
+        self.pause()
+        self.visualiser.clearRun()
+        self.currentScreen = EDITING_SCREEN
+        self.visualiser.showEditingControls()
+        self.showPrompt()
 
     def setMode(self, mode):
         if mode not in MODES:

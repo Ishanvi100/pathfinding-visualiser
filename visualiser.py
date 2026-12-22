@@ -119,8 +119,13 @@ class Visualiser:
         self.stepForwardButton = tk.Button(controls, text="Step Forward", width=10)
         self.stepForwardButton.pack(side="left", padx=(5, 0))
 
-        self.stepLabel = tk.Label(controls, text="")
+        # Wide enough for "Step 10000 of 10000" (a full 100x100 grid), so the
+        # buttons after it don't move as the number changes.
+        self.stepLabel = tk.Label(controls, text="", width=19, anchor="w")
         self.stepLabel.pack(side="left", padx=(10, 0))
+
+        self.stopButton = tk.Button(controls, text="Stop", width=6)
+        self.stopButton.pack(side="left", padx=(10, 0))
 
         self.speedScale = tk.Scale(
             controls, from_=MIN_SPEED, to=MAX_SPEED, orient="horizontal",

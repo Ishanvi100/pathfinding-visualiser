@@ -334,3 +334,127 @@ def test_real_timer_speeds_up_when_slider_moves_mid_run(app):
     # The first step still waits the 2000 ms it was given, then the next
     # steps use 50 ms, so there's time for several more steps, not just one.
     assert visualiser.currentStep >= 5
+
+
+# --- Stop ---
+
+def clickCell(controller, x, y):
+    visualiser = controller.visualiser
+    controller.handleGridClick(
+        SimpleNamespace(x=(x + 0.5) * visualiser.cellWidth, y=(y + 0.5) * visualiser.cellHeight)
+    )
+
+
+def runThenStop(app, playing=False):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+    if playing:
+        visualiser.playButton.invoke()
+    visualiser.stopButton.invoke()
+    return grid, visualiser, controller
+
+
+def test_stop_button_is_in_the_playback_controls(app):
+    _, visualiser, _ = app
+    assert visualiser.stopButton.master is visualiser.playbackControls
+    assert visualiser.stopButton.cget("text") == "Stop"
+
+
+def test_stop_cancels_the_timer(app):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+    visualiser.playButton.invoke()
+    timerId = controller.afterId
+    visualiser.stopButton.invoke()
+    assert not controller.isPlaying()
+    assert timerId not in pendingTimers(visualiser.root)
+    assert visualiser.playButton.cget("text") == "Play"
+
+
+def test_stop_throws_away_the_steps(app):
+    _, visualiser, _ = runThenStop(app)
+    assert visualiser.steps == []
+    assert visualiser.path == []
+    assert visualiser.currentStep is None
+    assert visualiser.state is None
+
+
+def test_stop_goes_back_to_the_editor(app):
+    _, visualiser, controller = runThenStop(app, playing=True)
+    assert controller.currentScreen == EDITING_SCREEN
+    assert shown(visualiser.editingControls)
+    assert not shown(visualiser.playbackControls)
+    order = visualiser.root.pack_slaves()
+    assert order.index(visualiser.editingControls) < order.index(visualiser.canvas)
+    assert status(visualiser) == "Place start & end, then press Run"
+
+
+def test_stop_puts_back_the_editing_colours_and_keeps_the_grid(app):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    grid.setObstacle(4, 4)
+    grid.setWeight(3, 3)
+    visualiser.redrawAll()
+    visualiser.runButton.invoke()
+    visualiser.showStep(len(visualiser.steps) - 1)
+    visualiser.stopButton.invoke()
+
+    assert fillOf(visualiser, 0, 0) == COLOURS["start"]
+    assert fillOf(visualiser, 9, 9) == COLOURS["end"]
+    assert fillOf(visualiser, 4, 4) == COLOURS["wall"]
+    assert fillOf(visualiser, 3, 3) == COLOURS["weighted"]
+    assert visualiser.labels.get((3, 3)) is not None
+    assert fillOf(visualiser, 1, 0) == COLOURS["empty"]
+    assert fillOf(visualiser, 5, 5) == COLOURS["empty"]
+
+
+def test_rule1_blocks_clicks_while_visualising_and_allows_them_after_stop(app):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+
+    clickCell(controller, 5, 5)
+    assert grid.nodes[5][5].cellType == "empty"
+    assert status(visualiser) == EDIT_BLOCKED_MESSAGE
+
+    visualiser.stopButton.invoke()
+    clickCell(controller, 5, 5)
+    assert grid.nodes[5][5].cellType == "wall"
+    assert fillOf(visualiser, 5, 5) == COLOURS["wall"]
+    assert status(visualiser) == "Place start & end, then press Run"
+
+
+def test_timer_does_not_fire_after_stop(app):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+    visualiser.speedScale.set(50)
+    visualiser.playButton.invoke()
+    visualiser.stopButton.invoke()
+    pumpEvents(visualiser.root, 200)  # would crash or recolour if a timer was left behind
+    assert visualiser.currentStep is None
+    assert fillOf(visualiser, 1, 0) == COLOURS["empty"]
+
+
+def test_run_again_after_stop_uses_the_edited_grid(app):
+    grid, visualiser, controller = runThenStop(app)
+    clickCell(controller, 1, 0)  # wall next to the start
+    visualiser.runButton.invoke()
+    assert controller.currentScreen == VISUALISATION_SCREEN
+    assert visualiser.currentStep == 0
+    assert grid.nodes[1][0] not in visualiser.steps[0].newFrontier
+    assert visualiser.stepLabel.cget("text") == f"Step 1 of {len(visualiser.steps)}"
+
+
+def test_step_label_keeps_the_same_width_so_stop_does_not_move(app):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+    label = visualiser.stepLabel
+    widths = []
+    for text in ["Step 1 of 9", "Step 150 of 375", "Step 10000 of 10000"]:
+        label.config(text=text)
+        widths.append(label.winfo_reqwidth())
+    assert widths[0] == widths[1] == widths[2]
