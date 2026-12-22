@@ -11,6 +11,8 @@ START_PROMPT = "Place start & end, then press Run"
 EDIT_BLOCKED_MESSAGE = "Stop the visualisation to edit the grid"
 SIZE_NOT_A_NUMBER_MESSAGE = "Width and height must be whole numbers"
 
+PLAY_SPEED = 200  # milliseconds between steps while playing
+
 
 class Controller:
     def __init__(self, grid, visualiser):
@@ -24,9 +26,55 @@ class Controller:
         self.visualiser.clearButton.config(command=self.clearGrid)
         self.visualiser.resizeButton.config(command=self.resizeGrid)
         self.visualiser.runButton.config(command=self.runAlgorithm)
-        self.visualiser.stepBackButton.config(command=self.visualiser.stepBack)
-        self.visualiser.stepForwardButton.config(command=self.visualiser.stepForward)
+        self.visualiser.playButton.config(command=self.togglePlay)
+        self.visualiser.stepBackButton.config(command=self.stepBack)
+        self.visualiser.stepForwardButton.config(command=self.stepForward)
+        self.speed = PLAY_SPEED
+        self.afterId = None
         self.showPrompt()
+
+    def isPlaying(self):
+        return self.afterId is not None
+
+    def togglePlay(self):
+        if self.isPlaying():
+            self.pause()
+        else:
+            self.play()
+
+    def play(self):
+        # Already playing: a second timer would make the replay run at double speed.
+        if self.isPlaying():
+            return
+        visualiser = self.visualiser
+        if visualiser.currentStep == len(visualiser.steps) - 1:
+            visualiser.showStep(0)
+        visualiser.setPlaying(True)
+        self.afterId = visualiser.root.after(self.speed, self.playTick)
+
+    def playTick(self):
+        # This timer has fired, so its ID is no longer valid.
+        self.afterId = None
+        visualiser = self.visualiser
+        visualiser.stepForward()
+        if visualiser.currentStep < len(visualiser.steps) - 1:
+            self.afterId = visualiser.root.after(self.speed, self.playTick)
+        else:
+            visualiser.setPlaying(False)
+
+    def pause(self):
+        if self.afterId is not None:
+            self.visualiser.root.after_cancel(self.afterId)
+            self.afterId = None
+        self.visualiser.setPlaying(False)
+
+    def stepForward(self):
+        self.pause()
+        self.visualiser.stepForward()
+
+    def stepBack(self):
+        self.pause()
+        self.visualiser.stepBack()
 
     def runAlgorithm(self):
         try:

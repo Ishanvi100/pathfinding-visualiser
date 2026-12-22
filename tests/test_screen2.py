@@ -14,7 +14,8 @@ def app(root):
     grid = Grid(10, 10)
     visualiser = Visualiser(root, grid)
     controller = Controller(grid, visualiser)
-    return grid, visualiser, controller
+    yield grid, visualiser, controller
+    controller.pause()
 
 
 def placeStartAndEnd(grid, visualiser):
@@ -153,3 +154,111 @@ def test_step_forward_is_disabled_on_the_last_step(app):
     assert visualiser.stepLabel.cget("text") == f"Step {total} of {total}"
     assert visualiser.stepForwardButton.cget("state") == "disabled"
     assert fillOf(visualiser, 0, 1) == COLOURS["path"] or fillOf(visualiser, 1, 0) == COLOURS["path"]
+
+
+# --- Play / Pause ---
+
+def pendingTimers(root):
+    return root.tk.splitlist(root.tk.call("after", "info"))
+
+
+def runAndPlay(app):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+    visualiser.playButton.invoke()
+    return grid, visualiser, controller
+
+
+def test_play_button_is_in_the_playback_controls(app):
+    _, visualiser, _ = app
+    assert visualiser.playButton.master is visualiser.playbackControls
+    assert visualiser.playButton.cget("text") == "Play"
+
+
+def test_play_starts_one_timer_and_shows_pause(app):
+    _, visualiser, controller = runAndPlay(app)
+    assert controller.isPlaying()
+    assert controller.afterId in pendingTimers(visualiser.root)
+    assert visualiser.playButton.cget("text") == "Pause"
+
+
+def test_play_twice_does_not_start_a_second_timer(app):
+    _, visualiser, controller = runAndPlay(app)
+    before = len(pendingTimers(visualiser.root))
+    firstId = controller.afterId
+    controller.play()
+    assert controller.afterId == firstId
+    assert len(pendingTimers(visualiser.root)) == before
+
+
+def test_pause_cancels_the_timer(app):
+    _, visualiser, controller = runAndPlay(app)
+    timerId = controller.afterId
+    visualiser.playButton.invoke()
+    assert not controller.isPlaying()
+    assert timerId not in pendingTimers(visualiser.root)
+    assert visualiser.playButton.cget("text") == "Play"
+
+
+def test_each_tick_moves_one_step_and_sets_the_next_timer(app):
+    _, visualiser, controller = runAndPlay(app)
+    oldId = controller.afterId
+    visualiser.root.after_cancel(oldId)  # fire it by hand instead of waiting
+    controller.playTick()
+    assert visualiser.currentStep == 1
+    assert controller.isPlaying()
+    assert controller.afterId != oldId
+
+
+def test_playing_stops_by_itself_on_the_last_step(app):
+    _, visualiser, controller = runAndPlay(app)
+    visualiser.root.after_cancel(controller.afterId)
+    while controller.isPlaying():
+        controller.playTick()
+    last = len(visualiser.steps) - 1
+    assert visualiser.currentStep == last
+    assert visualiser.playButton.cget("text") == "Play"
+    assert controller.afterId is None
+
+
+def test_play_on_the_last_step_starts_again_from_step_1(app):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+    visualiser.showStep(len(visualiser.steps) - 1)
+    visualiser.playButton.invoke()
+    assert visualiser.currentStep == 0
+    assert controller.isPlaying()
+
+
+@pytest.mark.parametrize("button", ["stepForwardButton", "stepBackButton"])
+def test_step_buttons_pause_playback(app, button):
+    _, visualiser, controller = runAndPlay(app)
+    visualiser.showStep(3)
+    timerId = controller.afterId
+    getattr(visualiser, button).invoke()
+    assert not controller.isPlaying()
+    assert timerId not in pendingTimers(visualiser.root)
+    assert visualiser.playButton.cget("text") == "Play"
+
+
+def pumpEvents(root, milliseconds):
+    import time
+    end = time.perf_counter() + milliseconds / 1000
+    while time.perf_counter() < end:
+        root.update()
+
+
+def test_real_timer_moves_forward_at_the_set_speed_even_after_pressing_play_twice(app):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+    controller.speed = 20
+    visualiser.playButton.invoke()
+    controller.play()  # second press: must not double the speed
+
+    pumpEvents(visualiser.root, 200)
+    # One timer at 20 ms can manage at most 200 / 20 = 10 steps.
+    # Two timers would get to about 20.
+    assert 1 <= visualiser.currentStep <= 11

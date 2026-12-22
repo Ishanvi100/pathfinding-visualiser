@@ -106,8 +106,11 @@ class Visualiser:
         controls = tk.Frame(self.root)
         self.playbackControls = controls
 
+        self.playButton = tk.Button(controls, text="Play", width=8)
+        self.playButton.pack(side="left")
+
         self.stepBackButton = tk.Button(controls, text="Step Back", width=10)
-        self.stepBackButton.pack(side="left")
+        self.stepBackButton.pack(side="left", padx=(5, 0))
 
         self.stepForwardButton = tk.Button(controls, text="Step Forward", width=10)
         self.stepForwardButton.pack(side="left", padx=(5, 0))
@@ -122,6 +125,9 @@ class Visualiser:
     def showEditingControls(self):
         self.playbackControls.pack_forget()
         self.editingControls.pack(fill="x", padx=5, pady=5, before=self.canvas)
+
+    def setPlaying(self, playing):
+        self.playButton.config(text="Pause" if playing else "Play")
 
     def updatePlayback(self):
         lastStep = len(self.steps) - 1
