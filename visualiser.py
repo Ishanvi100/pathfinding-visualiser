@@ -22,6 +22,32 @@ MODE_BUTTONS = [
     ("Set End", "end"),
 ]
 
+UNTOUCHED = "untouched"
+FRONTIER = "frontier"
+VISITED = "visited"
+PATH = "path"
+
+
+def displayStateAt(grid, steps, i, path):
+    if i < 0 or i >= len(steps):
+        raise ValueError("Step index out of range")
+    state = {}
+    for column in grid.nodes:
+        for node in column:
+            state[node] = UNTOUCHED
+    for k in range(i + 1):
+        applyStep(state, steps[k])
+    if i == len(steps) - 1 and path:
+        for node in path:
+            state[node] = PATH
+    return state
+
+
+def applyStep(state, step):
+    for node in step.newFrontier:
+        state[node] = FRONTIER
+    state[step.currentNode] = VISITED
+
 
 class Visualiser:
     def __init__(self, root, grid):
@@ -34,6 +60,10 @@ class Visualiser:
         self.statusLabel.pack(fill="x", padx=5, pady=5)
         self.rectangles = {}
         self.labels = {}
+        self.steps = []
+        self.path = []
+        self.currentStep = None
+        self.state = None
         self.drawGrid()
 
     def buildControls(self):
@@ -71,7 +101,54 @@ class Visualiser:
         self.canvas.delete("all")
         self.rectangles = {}
         self.labels = {}
+        self.steps = []
+        self.path = []
+        self.currentStep = None
+        self.state = None
         self.drawGrid()
+
+    def loadRun(self, steps, path):
+        if not steps:
+            raise ValueError("A run needs at least one step")
+        self.steps = steps
+        self.path = path
+        self.showStep(0)
+
+    def showStep(self, i):
+        self.state = displayStateAt(self.grid, self.steps, i, self.path)
+        self.currentStep = i
+        self.redrawAll()
+
+    def stepForward(self):
+        if self.currentStep is None or self.currentStep == len(self.steps) - 1:
+            return False
+        self.currentStep += 1
+        step = self.steps[self.currentStep]
+        applyStep(self.state, step)
+        changed = step.newFrontier + [step.currentNode]
+        if self.currentStep == len(self.steps) - 1 and self.path:
+            for node in self.path:
+                self.state[node] = PATH
+            changed += self.path
+        for node in changed:
+            self.updateCell(node)
+        return True
+
+    def stepBack(self):
+        if self.currentStep is None or self.currentStep == 0:
+            return False
+        self.showStep(self.currentStep - 1)
+        return True
+
+    def clearRun(self):
+        self.steps = []
+        self.path = []
+        self.currentStep = None
+        self.state = None
+        self.redrawAll()
+
+    def stepText(self):
+        return f"Step {self.currentStep + 1} of {len(self.steps)}"
 
     def redrawAll(self):
         for column in self.grid.nodes:
@@ -116,4 +193,13 @@ class Visualiser:
             return COLOURS["start"]
         if node is self.grid.endNode:
             return COLOURS["end"]
+        if node.cellType == "wall":
+            return COLOURS["wall"]
+        state = UNTOUCHED if self.state is None else self.state[node]
+        if state == PATH:
+            return COLOURS["path"]
+        if state == VISITED:
+            return COLOURS["visited"]
+        if state == FRONTIER:
+            return COLOURS["frontier"]
         return COLOURS[node.cellType]
