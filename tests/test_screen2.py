@@ -3,7 +3,8 @@ from types import SimpleNamespace
 import pytest
 
 from controller import (
-    EDIT_BLOCKED_MESSAGE, EDITING_SCREEN, VISUALISATION_SCREEN, Controller,
+    EDIT_BLOCKED_MESSAGE, EDITING_SCREEN, FINISHED, FINISHED_NO_PATH, PAUSED, RUNNING,
+    START_PROMPT, VISUALISATION_SCREEN, Controller,
 )
 from grid import Grid
 from visualiser import COLOURS, VISITED, Visualiser
@@ -458,3 +459,195 @@ def test_step_label_keeps_the_same_width_so_stop_does_not_move(app):
         label.config(text=text)
         widths.append(label.winfo_reqwidth())
     assert widths[0] == widths[1] == widths[2]
+
+
+# --- Live metrics panel ---
+
+def metrics(visualiser):
+    return [
+        visualiser.algorithmLabel.cget("text"),
+        visualiser.visitedLabel.cget("text"),
+        visualiser.frontierLabel.cget("text"),
+        visualiser.stepLabel.cget("text"),
+    ]
+
+
+def expectedMetrics(visualiser, i):
+    total = len(visualiser.steps)
+    return [
+        "Algorithm: BFS",
+        f"Nodes visited: {i + 1}",
+        f"Frontier size: {visualiser.steps[i].queueSize}",
+        f"Step {i + 1} of {total}",
+    ]
+
+
+def runOnly(app):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+    return grid, visualiser, controller
+
+
+def test_bfs_is_called_bfs():
+    from algorithms import BFS
+    assert BFS.name == "BFS"
+
+
+def test_metrics_panel_appears_under_the_buttons_on_run_and_goes_on_stop(app):
+    _, visualiser, _ = app
+    assert not shown(visualiser.metricsPanel)
+    runOnly(app)
+    order = visualiser.root.pack_slaves()
+    assert shown(visualiser.metricsPanel)
+    assert (order.index(visualiser.playbackControls)
+            < order.index(visualiser.metricsPanel)
+            < order.index(visualiser.canvas))
+    assert visualiser.stepLabel.master is visualiser.metricsPanel
+    visualiser.stopButton.invoke()
+    assert not shown(visualiser.metricsPanel)
+
+
+def test_metrics_after_run_show_step_1(app):
+    _, visualiser, _ = runOnly(app)
+    # The start (0,0) is in a corner, so step 1 adds 2 nodes to the queue.
+    assert metrics(visualiser) == [
+        "Algorithm: BFS", "Nodes visited: 1", "Frontier size: 2",
+        f"Step 1 of {len(visualiser.steps)}",
+    ]
+
+
+def test_metrics_follow_step_forward_and_step_back(app):
+    _, visualiser, _ = runOnly(app)
+    for _ in range(3):
+        visualiser.stepForwardButton.invoke()
+    assert metrics(visualiser) == expectedMetrics(visualiser, 3)
+    visualiser.stepBackButton.invoke()
+    assert metrics(visualiser) == expectedMetrics(visualiser, 2)
+
+
+def test_metrics_follow_each_play_tick(app):
+    _, visualiser, controller = runOnly(app)
+    visualiser.playButton.invoke()
+    visualiser.root.after_cancel(controller.afterId)
+    controller.playTick()
+    controller.playTick()
+    assert metrics(visualiser) == expectedMetrics(visualiser, 2)
+
+
+def test_metrics_are_right_at_every_step(app):
+    _, visualiser, _ = runOnly(app)
+    for i in range(len(visualiser.steps)):
+        visualiser.showStep(i)
+        assert metrics(visualiser) == expectedMetrics(visualiser, i)
+
+
+def test_metrics_labels_keep_their_width_as_numbers_grow(app):
+    _, visualiser, _ = runOnly(app)
+    for label, short, long in [
+        (visualiser.visitedLabel, "Nodes visited: 1", "Nodes visited: 10000"),
+        (visualiser.frontierLabel, "Frontier size: 0", "Frontier size: 10000"),
+        (visualiser.stepLabel, "Step 1 of 9", "Step 10000 of 10000"),
+    ]:
+        label.config(text=short)
+        before = label.winfo_reqwidth()
+        label.config(text=long)
+        assert label.winfo_reqwidth() == before
+
+
+# --- Status line ---
+
+def test_status_is_paused_after_run(app):
+    _, visualiser, _ = runOnly(app)
+    assert status(visualiser) == PAUSED
+
+
+def test_status_is_running_while_playing(app):
+    _, visualiser, controller = runOnly(app)
+    visualiser.playButton.invoke()
+    assert status(visualiser) == RUNNING
+    visualiser.root.after_cancel(controller.afterId)
+    controller.playTick()
+    assert status(visualiser) == RUNNING
+
+
+def test_status_is_paused_after_pause(app):
+    _, visualiser, _ = runOnly(app)
+    visualiser.playButton.invoke()
+    visualiser.playButton.invoke()
+    assert status(visualiser) == PAUSED
+
+
+@pytest.mark.parametrize("button", ["stepForwardButton", "stepBackButton"])
+def test_status_is_paused_after_a_step_button_even_while_playing(app, button):
+    _, visualiser, _ = runOnly(app)
+    visualiser.showStep(3)
+    visualiser.playButton.invoke()
+    getattr(visualiser, button).invoke()
+    assert status(visualiser) == PAUSED
+
+
+def test_status_is_finished_and_playback_stops_when_play_reaches_the_end(app):
+    _, visualiser, controller = runOnly(app)
+    visualiser.playButton.invoke()
+    visualiser.root.after_cancel(controller.afterId)
+    while controller.isPlaying():
+        controller.playTick()
+    assert visualiser.isLastStep()
+    assert status(visualiser) == FINISHED
+    assert controller.afterId is None
+    assert visualiser.playButton.cget("text") == "Play"
+
+
+def test_status_is_finished_when_stepping_onto_the_last_step(app):
+    _, visualiser, _ = runOnly(app)
+    visualiser.showStep(len(visualiser.steps) - 2)
+    visualiser.stepForwardButton.invoke()
+    assert status(visualiser) == FINISHED
+    visualiser.stepBackButton.invoke()
+    assert status(visualiser) == PAUSED
+
+
+def test_play_again_after_finished_says_running(app):
+    _, visualiser, _ = runOnly(app)
+    visualiser.showStep(len(visualiser.steps) - 1)
+    visualiser.playButton.invoke()
+    assert visualiser.currentStep == 0
+    assert status(visualiser) == RUNNING
+
+
+def test_status_is_back_to_the_prompt_after_stop(app):
+    _, visualiser, _ = runOnly(app)
+    visualiser.playButton.invoke()
+    visualiser.stopButton.invoke()
+    assert status(visualiser) == START_PROMPT
+
+
+def test_T9_walled_in_start_says_no_path_found(app):
+    grid, visualiser, controller = app
+    grid.setStart(5, 5)
+    grid.setEnd(9, 9)
+    for x, y in [(5, 4), (6, 5), (5, 6), (4, 5)]:
+        grid.setObstacle(x, y)
+    visualiser.runButton.invoke()
+    # Only one step (the start), so the replay is already on its last step.
+    assert metrics(visualiser) == [
+        "Algorithm: BFS", "Nodes visited: 1", "Frontier size: 0", "Step 1 of 1",
+    ]
+    assert status(visualiser) == FINISHED_NO_PATH
+    visualiser.playButton.invoke()
+    assert not controller.isPlaying()
+    assert visualiser.playButton.cget("text") == "Play"
+    assert status(visualiser) == FINISHED_NO_PATH
+
+
+def test_walled_off_end_says_no_path_found_only_at_the_last_step(app):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    grid.setObstacle(8, 9)
+    grid.setObstacle(9, 8)
+    visualiser.runButton.invoke()
+    assert status(visualiser) == PAUSED
+    visualiser.showStep(len(visualiser.steps) - 2)
+    visualiser.stepForwardButton.invoke()
+    assert status(visualiser) == FINISHED_NO_PATH

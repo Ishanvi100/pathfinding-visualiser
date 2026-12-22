@@ -23,6 +23,8 @@ class Step:
 
 
 class Algorithm:
+    name = "Algorithm"
+
     def __init__(self):
         self.steps = []
         self.parent = {}
@@ -59,6 +61,8 @@ class Algorithm:
 
 
 class BFS(Algorithm):
+    name = "BFS"
+
     def run(self, grid):
         start = grid.startNode
         end = grid.endNode

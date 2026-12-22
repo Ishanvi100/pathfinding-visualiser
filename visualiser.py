@@ -67,6 +67,7 @@ class Visualiser:
         self.labels = {}
         self.steps = []
         self.path = []
+        self.algorithmName = ""
         self.currentStep = None
         self.state = None
         self.drawGrid()
@@ -119,11 +120,6 @@ class Visualiser:
         self.stepForwardButton = tk.Button(controls, text="Step Forward", width=10)
         self.stepForwardButton.pack(side="left", padx=(5, 0))
 
-        # Wide enough for "Step 10000 of 10000" (a full 100x100 grid), so the
-        # buttons after it don't move as the number changes.
-        self.stepLabel = tk.Label(controls, text="", width=19, anchor="w")
-        self.stepLabel.pack(side="left", padx=(10, 0))
-
         self.stopButton = tk.Button(controls, text="Stop", width=6)
         self.stopButton.pack(side="left", padx=(10, 0))
 
@@ -134,23 +130,55 @@ class Visualiser:
         self.speedScale.set(DEFAULT_SPEED)
         self.speedScale.pack(side="right")
 
+        self.buildMetricsPanel()
+
+    def buildMetricsPanel(self):
+        # Also only shown on screen 2. Fixed widths stop the labels shifting
+        # as the numbers grow (a 100x100 grid can reach "Step 10000 of 10000").
+        panel = tk.LabelFrame(self.root, text="Live metrics")
+        self.metricsPanel = panel
+
+        self.algorithmLabel = tk.Label(panel, text="", width=16, anchor="w")
+        self.algorithmLabel.pack(side="left", padx=(5, 0))
+
+        self.visitedLabel = tk.Label(panel, text="", width=20, anchor="w")
+        self.visitedLabel.pack(side="left")
+
+        self.frontierLabel = tk.Label(panel, text="", width=20, anchor="w")
+        self.frontierLabel.pack(side="left")
+
+        self.stepLabel = tk.Label(panel, text="", width=19, anchor="w")
+        self.stepLabel.pack(side="left")
+
     def getSpeed(self):
         return int(self.speedScale.get())
 
     def showPlaybackControls(self):
         self.editingControls.pack_forget()
-        self.playbackControls.pack(fill="x", padx=5, pady=5, before=self.canvas)
+        self.playbackControls.pack(fill="x", padx=5, pady=(5, 0), before=self.canvas)
+        self.metricsPanel.pack(fill="x", padx=5, pady=5, before=self.canvas)
 
     def showEditingControls(self):
         self.playbackControls.pack_forget()
+        self.metricsPanel.pack_forget()
         self.editingControls.pack(fill="x", padx=5, pady=5, before=self.canvas)
+
+    def updateMetrics(self):
+        i = self.currentStep
+        self.algorithmLabel.config(text=f"Algorithm: {self.algorithmName}")
+        self.visitedLabel.config(text=f"Nodes visited: {i + 1}")
+        self.frontierLabel.config(text=f"Frontier size: {self.steps[i].queueSize}")
+        self.stepLabel.config(text=self.stepText())
+
+    def isLastStep(self):
+        return self.currentStep == len(self.steps) - 1
 
     def setPlaying(self, playing):
         self.playButton.config(text="Pause" if playing else "Play")
 
     def updatePlayback(self):
         lastStep = len(self.steps) - 1
-        self.stepLabel.config(text=self.stepText())
+        self.updateMetrics()
         self.stepBackButton.config(state="normal" if self.currentStep > 0 else "disabled")
         self.stepForwardButton.config(
             state="normal" if self.currentStep < lastStep else "disabled"
@@ -167,11 +195,12 @@ class Visualiser:
         self.state = None
         self.drawGrid()
 
-    def loadRun(self, steps, path):
+    def loadRun(self, steps, path, algorithmName=""):
         if not steps:
             raise ValueError("A run needs at least one step")
         self.steps = steps
         self.path = path
+        self.algorithmName = algorithmName
         self.showStep(0)
 
     def showStep(self, i):

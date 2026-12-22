@@ -11,6 +11,11 @@ START_PROMPT = "Place start & end, then press Run"
 EDIT_BLOCKED_MESSAGE = "Stop the visualisation to edit the grid"
 SIZE_NOT_A_NUMBER_MESSAGE = "Width and height must be whole numbers"
 
+RUNNING = "Running…"
+PAUSED = "Paused"
+FINISHED = "Finished"
+FINISHED_NO_PATH = "Finished – no path found"
+
 
 class Controller:
     def __init__(self, grid, visualiser):
@@ -37,6 +42,7 @@ class Controller:
     def togglePlay(self):
         if self.isPlaying():
             self.pause()
+            self.updateStatus()
         else:
             self.play()
 
@@ -45,10 +51,15 @@ class Controller:
         if self.isPlaying():
             return
         visualiser = self.visualiser
-        if visualiser.currentStep == len(visualiser.steps) - 1:
+        if visualiser.isLastStep():
             visualiser.showStep(0)
+        if visualiser.isLastStep():
+            # Only one step (e.g. a walled-in start): nothing to play.
+            self.updateStatus()
+            return
         visualiser.setPlaying(True)
         self.afterId = visualiser.root.after(visualiser.getSpeed(), self.playTick)
+        self.updateStatus()
 
     def playTick(self):
         # This timer has fired, so its ID is no longer valid.
@@ -59,7 +70,9 @@ class Controller:
             # The slider is read again here, so a change takes effect on the next step.
             self.afterId = visualiser.root.after(visualiser.getSpeed(), self.playTick)
         else:
+            # Last step: stop by itself, or the timer would keep firing.
             visualiser.setPlaying(False)
+        self.updateStatus()
 
     def pause(self):
         if self.afterId is not None:
@@ -70,23 +83,35 @@ class Controller:
     def stepForward(self):
         self.pause()
         self.visualiser.stepForward()
+        self.updateStatus()
 
     def stepBack(self):
         self.pause()
         self.visualiser.stepBack()
+        self.updateStatus()
 
     def runAlgorithm(self):
         try:
-            steps, path = BFS().run(self.grid)
+            algorithm = BFS()
+            steps, path = algorithm.run(self.grid)
         except ValueError as error:
             # No start or end yet, so stay on the editing screen.
             self.showMessage(str(error))
             return
 
-        self.visualiser.loadRun(steps, path)
+        self.visualiser.loadRun(steps, path, algorithm.name)
         self.currentScreen = VISUALISATION_SCREEN
         self.visualiser.showPlaybackControls()
-        self.showMessage("")
+        self.updateStatus()
+
+    def updateStatus(self):
+        visualiser = self.visualiser
+        if visualiser.isLastStep():
+            self.showMessage(FINISHED if visualiser.path else FINISHED_NO_PATH)
+        elif self.isPlaying():
+            self.showMessage(RUNNING)
+        else:
+            self.showMessage(PAUSED)
 
     def stop(self):
         self.pause()
