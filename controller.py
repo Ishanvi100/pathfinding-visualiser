@@ -72,7 +72,9 @@ class Controller:
         else:
             # Last step: stop by itself, or the timer would keep firing.
             visualiser.setPlaying(False)
-        self.updateStatus()
+            self.updateStatus()
+        # No status update on the other ticks: Play already said "Running…",
+        # and rewriting it every tick would wipe a Rule 1 message straight away.
 
     def pause(self):
         if self.afterId is not None:

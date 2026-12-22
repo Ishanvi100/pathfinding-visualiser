@@ -651,3 +651,30 @@ def test_walled_off_end_says_no_path_found_only_at_the_last_step(app):
     visualiser.showStep(len(visualiser.steps) - 2)
     visualiser.stepForwardButton.invoke()
     assert status(visualiser) == FINISHED_NO_PATH
+
+
+def test_T16_rule1_message_stays_visible_while_playing(app):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+    visualiser.playButton.invoke()
+    clickCell(controller, 5, 5)
+    assert status(visualiser) == EDIT_BLOCKED_MESSAGE
+    visualiser.root.after_cancel(controller.afterId)
+    for _ in range(3):
+        controller.playTick()
+    assert controller.isPlaying()
+    assert status(visualiser) == EDIT_BLOCKED_MESSAGE
+    assert grid.nodes[5][5].cellType == "empty"
+
+
+def test_status_still_says_finished_when_play_reaches_the_end_after_a_blocked_click(app):
+    grid, visualiser, controller = app
+    placeStartAndEnd(grid, visualiser)
+    visualiser.runButton.invoke()
+    visualiser.playButton.invoke()
+    clickCell(controller, 5, 5)
+    visualiser.root.after_cancel(controller.afterId)
+    while controller.isPlaying():
+        controller.playTick()
+    assert status(visualiser) == FINISHED
