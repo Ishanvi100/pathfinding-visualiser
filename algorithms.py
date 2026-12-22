@@ -1,3 +1,4 @@
+from collections import deque
 from itertools import islice
 
 MAX_SNAPSHOT = 20
@@ -55,3 +56,40 @@ class Algorithm:
         path.reverse()
         self.finalPath = path
         return self.finalPath
+
+
+class BFS(Algorithm):
+    def run(self, grid):
+        start = grid.startNode
+        end = grid.endNode
+        if start is None or end is None:
+            raise ValueError("Place the start and end before running")
+
+        self.steps = []
+        self.parent = {}
+        self.finalPath = []
+
+        queue = deque()
+        queue.append(start)
+        visited = {start}
+        self.parent[start] = None
+
+        while queue:
+            current = queue.popleft()
+            if current is end:
+                self.recordStep(current, [], self.queueEntries(queue), len(queue))
+                return self.steps, self.reconstructPath(end)
+
+            newFrontier = []
+            for neighbour in grid.getNeighbours(current):
+                if neighbour not in visited and neighbour.cellType != "wall":
+                    visited.add(neighbour)
+                    self.parent[neighbour] = current
+                    queue.append(neighbour)
+                    newFrontier.append(neighbour)
+            self.recordStep(current, newFrontier, self.queueEntries(queue), len(queue))
+
+        return self.steps, []
+
+    def queueEntries(self, queue):
+        return ((node, None, None, None) for node in queue)
