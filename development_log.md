@@ -591,7 +591,8 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
 | 2 | `PriorityQueue` class | `algorithms.py`, `tests/test_priority_queue.py` | decc866 |
 | 3 | Dijkstra's algorithm, plus `size()` and `firstEntries()` on `PriorityQueue` for the `Step` record | `algorithms.py`, `tests/test_dijkstra.py` | 597cdc2 |
 | 4 | Queue snapshot for Dijkstra's: out-of-date entries removed, then sorted, then the first 20; `queueSize` counts only valid entries. `firstEntries()` removed, as nothing uses it now | `algorithms.py`, `tests/test_dijkstra.py` | db5e7e6 |
-| 5 | Dijkstra's tested before the GUI: the paper grid against the hand trace, T5 and T6 in the terminal, no weights, no duplicates, no path, out-of-date entries | `tests/test_dijkstra.py`, `tests/terminal_t5_t6.py` | not yet committed |
+| 5 | Dijkstra's tested before the GUI: the paper grid against the hand trace, T5 and T6 in the terminal, no weights, no duplicates, no path, out-of-date entries | `tests/test_dijkstra.py`, `tests/terminal_t5_t6.py` | 8674214 |
+| 6 | Algorithm dropdown on screen 1 (BFS and Dijkstra's); Run uses whichever is selected | `visualiser.py`, `controller.py`, `algorithms.py`, `tests/test_algorithm_menu.py` | not yet committed |
 
 ### 3.2 How the main parts work
 
@@ -611,6 +612,13 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
     - Each entry is recorded as `(node, g, 0, g)`. Dijkstra's has no heuristic, so `h` is 0 and `f = g`.
     - `queueSize` is the number of valid entries, not the raw length of the heap.
   - **Weights:** the cost of a move is the weight of the cell stepped onto: 1 for empty, 5 for weighted.
+- **Algorithm dropdown (part 6).** A read-only `ttk.Combobox` in the screen 1 controls, between Resize and Run, labelled "Algorithm".
+  - **Read-only** means only the names in the list can be chosen; nothing can be typed in.
+  - **Where the list comes from:** `controller.py` has `ALGORITHMS = {BFS.name: BFS, Dijkstra.name: Dijkstra}`, and passes the names to `visualiser.setAlgorithmChoices()`. The view never imports the algorithms, which keeps the model, view and controller separate. Adding A* later only needs one more entry in `ALGORITHMS`.
+  - **Run:** `runAlgorithm` looks up the selected name and makes that algorithm: `ALGORITHMS[self.visualiser.getAlgorithmName()]()`. Before this it always made `BFS()`.
+  - BFS is selected at the start. The choice stays through Stop, Clear Grid and Resize.
+  - The dropdown is part of the editing controls, so it is hidden on screen 2 and can't be changed during a run.
+  - `Dijkstra.name` was changed from "Dijkstra" to "Dijkstra's", so the dropdown and the metrics panel use the same name. The algorithm label in the metrics panel was widened from 16 to 22 characters so "Algorithm: Dijkstra's" fits.
 
 ### 3.3 Problems found and fixed
 
@@ -622,6 +630,7 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
 | 2 | Dijkstra's: out-of-date entries really happen | **Failed**: `36 > 36` (no node pushed twice) | With cell weights, out-of-date entries can't happen (below) | Replaced by 3 tests that force out-of-date entries or check they never occur | All 3 pass |
 | 4 | Snapshot: `queueSize` is the valid entries, not the raw heap length | **Failed**: `39 == 109` | The test assumed every dearer copy was still in the heap at the end. Most had already been popped and skipped, after their node was expanded. | Checks that the heap holds at least two entries for each valid one: each valid entry still has its dearer copy behind it | Passes |
 | 5 | Paper grid with out-of-date entries pushed on purpose | **Passed** even with the skip line removed | The dearer copies cost 10 more, so all of them cost at least 10. The end is reached at g = 5, so the run stopped before any copy came out, and the skip line was never needed | A second test queue whose copies cost only 1 more, so they come out before the end and have to be skipped | Fails without the skip line, passes with it |
+| 6 | Dropdown: the two choices give different paths | **Failed**: `10 < 10` (both paths the same length) | On the test grid (start and end on row 5, a band of weights with a gap at the top), going round cost 19 and going through cost 13, so Dijkstra's correctly went straight through, the same as BFS. The test grid was wrong, not the code | Start and end moved to row 1, next to the gap: going round now costs 11 and going through costs 13 | Passes: BFS 9 moves, cost 13; Dijkstra's 11 moves, cost 11 |
 
 **No change was made to `algorithms.py` for any of these.** In every case the test was wrong, not the code, so the test was corrected. The original versions of the two part 2 Dijkstra's tests were rerun against the final `algorithms.py`: they still fail the same way (`3 == 2` and `36 > 36`), and the replacement tests pass against that same code.
 
@@ -709,9 +718,25 @@ class SlightlyStalePushQueue(StalePushQueue):
 monkeypatch.setattr("algorithms.PriorityQueue", SlightlyStalePushQueue)
 ```
 
+**6. Dropdown test grid (`tests/test_algorithm_menu.py`).**
+```python
+# Before: start and end far from the gap, so going round cost more (19 vs 13)
+grid.setStart(0, 5)
+grid.setEnd(9, 5)
+...
+assert len(bfsPath) < len(dijkstraPath)
+
+# After: start and end next to the gap, so going round is cheaper (11 vs 13)
+grid.setStart(0, 1)
+grid.setEnd(9, 1)
+...
+assert (len(bfsPath) - 1, cost(bfsPath)) == (9, 13)
+assert (len(dijkstraPath) - 1, cost(dijkstraPath)) == (11, 11)
+```
+
 ### 3.4 Testing
 
-**Automated tests: 497, all passing** (`py -m pytest`), including 11 in `tests/test_priority_queue.py` and 137 in `tests/test_dijkstra.py`.
+**Automated tests: 513, all passing** (`py -m pytest`), including 11 in `tests/test_priority_queue.py`, 137 in `tests/test_dijkstra.py` and 16 in `tests/test_algorithm_menu.py`.
 
 **PriorityQueue (11 tests).** The three asked for in the plan are "lowest priority first", "same priority, order it went in" and "`isEmpty` before and after popping".
 
@@ -733,7 +758,7 @@ monkeypatch.setattr("algorithms.PriorityQueue", SlightlyStalePushQueue)
 
 | Area | Checks |
 |---|---|
-| Basics | Subclass of `Algorithm` named "Dijkstra"; missing start or end rejected; open 10×10 gives 19 cells (cost 18); start next to end; every cost starts at infinity and the start at 0; parent of the start is `None` |
+| Basics | Subclass of `Algorithm` named "Dijkstra's"; missing start or end rejected; open 10×10 gives 19 cells (cost 18); start next to end; every cost starts at infinity and the start at 0; parent of the start is `None` |
 | Weights | Goes round weights when that is cheaper (cost 6, not 16); goes through a weight when there is no other way (cost 8); a weighted end is counted once; on a row of weights BFS takes fewer cells but costs 26, while Dijkstra's costs 8 |
 | Cheapest path | On 40 random grids (walls and weights), the path is valid and its cost equals the cheapest possible, worked out separately by Bellman-Ford |
 | Expanded set | Each node expanded once on a hand-made grid and on 20 random weighted grids; out-of-date entries are skipped and record no step; normal cell weights never create out-of-date entries |
@@ -854,6 +879,53 @@ BFS
 
 "Snapshot keeps expanded nodes" isn't caught by the part 5 tests, because on the paper grid an expanded node's dearer copy is also dearer than its cost, so the cost check removes it anyway. It is caught by 2 of the part 4 tests.
 
+#### Part 6: Algorithm dropdown
+
+**Automated tests (16, `tests/test_algorithm_menu.py`).**
+
+| Area | Checks |
+|---|---|
+| The dropdown | A read-only `ttk.Combobox` in the editing controls, just before Run; offers "BFS" then "Dijkstra's"; BFS selected at the start; typing into it is ignored; choosing changes the selection; setting the list again keeps a choice that is still offered |
+| Run uses the selection | With BFS selected, the replay has exactly BFS's steps and path, and the metrics say "Algorithm: BFS"; the same for Dijkstra's; clicking the Run button (not just calling the method) uses the selection; on a weighted grid BFS gives 9 moves costing 13 and Dijkstra's 11 moves costing 11 |
+| Screens | Hidden on screen 2 and back after Stop; the choice is kept after Stop, Clear Grid and Resize; switching from Dijkstra's to BFS between runs uses the new choice; Dijkstra's with no start shows "Place the start and end before running" and stays on screen 1 |
+| Metrics | The algorithm label is wide enough for "Algorithm: Dijkstra's" |
+
+**Checking the tests against broken versions.**
+
+| Broken version | Tests that failed |
+|---|---|
+| Run always uses BFS (the old code) | 3 |
+| Run always uses Dijkstra's | 3 |
+| Dropdown can be typed in | 2 |
+| Algorithm label left at 16 characters | 1 |
+| No algorithm selected at the start | 5 |
+
+**Real window, real mouse clicks (10 of 10 passed).** A script moved the actual mouse pointer and clicked: the dropdown arrow, then "Dijkstra's" in the list, then Run, then Stop. It then chose BFS and ran it again on the same grid. The grid is 20×20 with a two-cell-wide band of weights and a gap at the top.
+
+| Check | Result |
+|---|---|
+| BFS selected at the start | Pass |
+| Clicking the arrow opens the list, showing BFS and Dijkstra's | Pass |
+| Clicking "Dijkstra's" selects it | Pass |
+| Run moves to screen 2, and the metrics say "Algorithm: Dijkstra's" | Pass |
+| Dijkstra's path goes round the weights through the gap | Pass: 19 moves, cost 19, 240 steps |
+| Stop goes back to screen 1, still on Dijkstra's | Pass |
+| BFS on the same grid: metrics say "Algorithm: BFS", and the path goes through the weights | Pass: 15 moves, cost 23, 196 steps |
+
+The 36 real-window checks from iteration 2 were run again and all passed, so the BFS controls still work with the dropdown added.
+
+Screenshots are in `screenshots/iteration 3/`.
+
+| Dropdown open | Dijkstra's selected |
+|---|---|
+| <img src="screenshots/iteration%203/dropdown_open.png" width="300"> | <img src="screenshots/iteration%203/dropdown_closed_Dijkstras.png" width="300"> |
+
+| Dijkstra's: round the weights (19 moves, cost 19) | BFS: through the weights (15 moves, cost 23) |
+|---|---|
+| <img src="screenshots/iteration%203/dijkstras_run_finished.png" width="300"> | <img src="screenshots/iteration%203/bfs_run_finished_same_grid.png" width="300"> |
+
+Also saved: [dropdown_closed_BFS.png](screenshots/iteration%203/dropdown_closed_BFS.png).
+
 ### 3.5 Still to do
 
-- Add Dijkstra's to the GUI, so it can be chosen and replayed on screen 2.
+- ~~Add Dijkstra's to the GUI, so it can be chosen and replayed on screen 2.~~ Done in part 6.

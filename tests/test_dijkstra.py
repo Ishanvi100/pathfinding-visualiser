@@ -60,7 +60,7 @@ def checkValidPath(grid, path):
 
 def test_dijkstra_is_an_algorithm_called_dijkstra():
     assert issubclass(Dijkstra, Algorithm)
-    assert Dijkstra.name == "Dijkstra"
+    assert Dijkstra.name == "Dijkstra's"
 
 
 @pytest.mark.parametrize("missing", ["start", "end"])

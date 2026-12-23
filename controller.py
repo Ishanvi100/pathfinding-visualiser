@@ -1,7 +1,10 @@
-from algorithms import BFS
+from algorithms import BFS, Dijkstra
 from grid import Grid
 
 MODES = ["wall", "weight", "start", "end"]
+
+# The algorithms offered in the dropdown, by the name shown, in menu order.
+ALGORITHMS = {BFS.name: BFS, Dijkstra.name: Dijkstra}
 
 EDITING_SCREEN = 1
 VISUALISATION_SCREEN = 2
@@ -29,6 +32,7 @@ class Controller:
         self.visualiser.clearButton.config(command=self.clearGrid)
         self.visualiser.resizeButton.config(command=self.resizeGrid)
         self.visualiser.runButton.config(command=self.runAlgorithm)
+        self.visualiser.setAlgorithmChoices(list(ALGORITHMS))
         self.visualiser.playButton.config(command=self.togglePlay)
         self.visualiser.stepBackButton.config(command=self.stepBack)
         self.visualiser.stepForwardButton.config(command=self.stepForward)
@@ -94,7 +98,8 @@ class Controller:
 
     def runAlgorithm(self):
         try:
-            algorithm = BFS()
+            # Whichever algorithm is selected in the dropdown.
+            algorithm = ALGORITHMS[self.visualiser.getAlgorithmName()]()
             steps, path = algorithm.run(self.grid)
         except ValueError as error:
             # No start or end yet, so stay on the editing screen.

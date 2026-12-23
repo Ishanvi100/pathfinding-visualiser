@@ -1,4 +1,5 @@
 import tkinter as tk
+from tkinter import ttk
 
 CANVAS_SIZE = 600
 
@@ -117,6 +118,15 @@ class Visualiser:
         self.resizeButton = tk.Button(controls, text="Resize")
         self.resizeButton.pack(side="left", padx=(5, 0))
 
+        tk.Label(controls, text="Algorithm").pack(side="left", padx=(10, 2))
+        self.algorithmVar = tk.StringVar(self.root)
+        # Read-only, so only the names in the list can be chosen. The controller
+        # fills in the list, so the view doesn't need to know the algorithms.
+        self.algorithmMenu = ttk.Combobox(
+            controls, textvariable=self.algorithmVar, state="readonly", width=10,
+        )
+        self.algorithmMenu.pack(side="left")
+
         self.runButton = tk.Button(controls, text="Run", width=6)
         self.runButton.pack(side="left", padx=(10, 0))
 
@@ -174,7 +184,7 @@ class Visualiser:
         panel = tk.LabelFrame(self.root, text="Live metrics")
         self.metricsPanel = panel
 
-        self.algorithmLabel = tk.Label(panel, text="", width=16, anchor="w")
+        self.algorithmLabel = tk.Label(panel, text="", width=22, anchor="w")
         self.algorithmLabel.pack(side="left", padx=(5, 0))
 
         self.visitedLabel = tk.Label(panel, text="", width=20, anchor="w")
@@ -198,6 +208,14 @@ class Visualiser:
         self.playbackControls.pack_forget()
         self.metricsPanel.pack_forget()
         self.editingControls.pack(fill="x", padx=5, pady=5, before=self.canvas)
+
+    def setAlgorithmChoices(self, names):
+        self.algorithmMenu.config(values=list(names))
+        if self.algorithmVar.get() not in names:
+            self.algorithmVar.set(names[0])
+
+    def getAlgorithmName(self):
+        return self.algorithmVar.get()
 
     def updateMetrics(self):
         i = self.currentStep

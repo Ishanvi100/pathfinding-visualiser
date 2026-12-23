@@ -127,7 +127,7 @@ class BFS(Algorithm):
 
 
 class Dijkstra(Algorithm):
-    name = "Dijkstra"
+    name = "Dijkstra's"
 
     def run(self, grid):
         start = grid.startNode
