@@ -261,3 +261,128 @@ def test_big_queue_shows_twenty_rows_and_and_n_more(app, algorithmName):
         if not controller.visualiser.stepForward():
             break
     assert sawMore and sawShort
+
+
+# --- Refreshed whenever the step index changes ---
+
+def panelMatchesStep(visualiser):
+    step = visualiser.steps[visualiser.currentStep]
+    return visualiser.stateRows() == expectedRows(step) and more(visualiser) == moreText(step)
+
+
+@pytest.mark.parametrize("algorithmName", ["BFS", "Dijkstra's"])
+def test_panel_follows_every_way_the_step_changes(app, algorithmName):
+    grid, visualiser, controller = app
+    grid.setStart(2, 2)
+    grid.setEnd(9, 9)
+    grid.setWeight(4, 4)
+    choose(visualiser, algorithmName)
+
+    visualiser.runButton.invoke()                 # Run: step 1
+    assert visualiser.currentStep == 0 and panelMatchesStep(visualiser)
+    for _ in range(5):
+        visualiser.stepForwardButton.invoke()     # Step Forward
+        assert panelMatchesStep(visualiser)
+    for _ in range(3):
+        visualiser.stepBackButton.invoke()        # Step Back
+        assert panelMatchesStep(visualiser)
+    assert visualiser.currentStep == 2
+
+    visualiser.playButton.invoke()                # Play, then each tick
+    for _ in range(4):
+        controller.playTick()
+        assert panelMatchesStep(visualiser)
+    visualiser.playButton.invoke()                # Pause: same step, same rows
+    assert visualiser.currentStep == 6 and panelMatchesStep(visualiser)
+
+    while visualiser.stepForwardButton.cget("state") == "normal":
+        visualiser.stepForwardButton.invoke()     # to the last step
+    assert visualiser.isLastStep() and panelMatchesStep(visualiser)
+    visualiser.playButton.invoke()                # Play at the end restarts at step 1
+    assert visualiser.currentStep == 0 and panelMatchesStep(visualiser)
+    controller.pause()
+
+    visualiser.stopButton.invoke()                # Stop: emptied
+    assert visualiser.stateRows() == [] and more(visualiser) == ""
+
+
+@pytest.mark.parametrize("algorithmName", ["BFS", "Dijkstra's"])
+def test_stepping_back_from_the_end_to_the_start_shows_each_steps_queue(app, algorithmName):
+    grid, visualiser, controller = app
+    grid.setStart(0, 0)
+    grid.setEnd(9, 9)
+    for y in range(8):
+        grid.setWeight(5, y)
+    choose(visualiser, algorithmName)
+    controller.runAlgorithm()
+    while visualiser.stepForward():
+        pass
+    seen = [visualiser.currentStep]
+    while visualiser.stepBackButton.cget("state") == "normal":
+        visualiser.stepBackButton.invoke()
+        assert panelMatchesStep(visualiser)
+        seen.append(visualiser.currentStep)
+    assert seen == list(range(len(visualiser.steps) - 1, -1, -1))
+
+
+def test_step_back_reads_the_stored_step_and_changes_nothing(app):
+    # The panel only reads steps[i]: stepping back and forward again gives
+    # the same rows, and the stored snapshots are left as they were.
+    grid, visualiser, controller = app
+    grid.setStart(0, 0)
+    grid.setEnd(9, 9)
+    choose(visualiser, "Dijkstra's")
+    controller.runAlgorithm()
+    before = [list(step.queueSnapshot) for step in visualiser.steps]
+    for _ in range(10):
+        controller.stepForward()
+    rowsAtStep11 = visualiser.stateRows()
+    for _ in range(4):
+        controller.stepBack()
+    for _ in range(4):
+        controller.stepForward()
+    assert visualiser.stateRows() == rowsAtStep11
+    assert [list(step.queueSnapshot) for step in visualiser.steps] == before
+
+
+# --- BFS: the queue in order, with dashes ---
+
+def nodeOf(row):
+    x, y = row[0].strip("()").split(", ")
+    return int(x), int(y)
+
+
+def test_bfs_panel_shows_the_queue_first_in_first_out(app):
+    # Worked out from the steps alone: the queue after each step is the one
+    # before it, minus the node taken from the front, plus the new frontier
+    # added at the back. The table must show that order.
+    grid, visualiser, controller = app
+    grid.setStart(5, 5)
+    grid.setEnd(0, 0)
+    for x, y in [(3, 3), (3, 4), (6, 7), (7, 7)]:
+        grid.setObstacle(x, y)
+    visualiser.redrawAll()
+    controller.runAlgorithm()
+    queue = [(5, 5)]
+    while True:
+        step = visualiser.steps[visualiser.currentStep]
+        assert queue.pop(0) == (step.currentNode.x, step.currentNode.y)
+        queue += [(node.x, node.y) for node in step.newFrontier]
+        rows = visualiser.stateRows()
+        assert [nodeOf(row) for row in rows] == queue[:20]
+        assert all(row[1:] == ("–", "–", "–") for row in rows)
+        assert more(visualiser) == (f"and {len(queue) - 20} more" if len(queue) > 20 else "")
+        if not visualiser.stepForward():
+            break
+
+
+def test_bfs_top_row_is_the_next_node_taken(app):
+    grid, visualiser, controller = app
+    grid.setStart(0, 0)
+    grid.setEnd(9, 9)
+    controller.runAlgorithm()
+    steps = visualiser.steps
+    for i in range(len(steps) - 1):
+        visualiser.showStep(i)
+        following = steps[i + 1].currentNode
+        assert nodeOf(visualiser.stateRows()[0]) == (following.x, following.y)

@@ -593,7 +593,8 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
 | 4 | Queue snapshot for Dijkstra's: out-of-date entries removed, then sorted, then the first 20; `queueSize` counts only valid entries. `firstEntries()` removed, as nothing uses it now | `algorithms.py`, `tests/test_dijkstra.py` | db5e7e6 |
 | 5 | Dijkstra's tested before the GUI: the paper grid against the hand trace, T5 and T6 in the terminal, no weights, no duplicates, no path, out-of-date entries | `tests/test_dijkstra.py`, `tests/terminal_t5_t6.py` | 8674214 |
 | 6 | Algorithm dropdown on screen 1 (BFS and Dijkstra's); Run uses whichever is selected | `visualiser.py`, `controller.py`, `algorithms.py`, `tests/test_algorithm_menu.py` | bdc1799 |
-| 7 | Internal state panel on screen 2: a `ttk.Treeview` with columns Node, g, h, f, a dash for `None`, and "and N more" when the queue has more than 20 entries | `visualiser.py`, `tests/test_state_panel.py` | not yet committed |
+| 7 | Internal state panel on screen 2: a `ttk.Treeview` with columns Node, g, h, f, a dash for `None`, and "and N more" when the queue has more than 20 entries | `visualiser.py`, `tests/test_state_panel.py` | ed0c704 |
+| 8 | State panel checked on every step change, including Step Back, and for BFS's queue order. No code change was needed, only new tests | `tests/test_state_panel.py` | not yet committed |
 
 ### 3.2 How the main parts work
 
@@ -625,6 +626,10 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
   - **Each row** is one entry of the current `Step`'s `queueSnapshot`, in pop order. `stateRow` turns `(node, g, h, f)` into text: the node as `(x, y)`, for example `(3, 4)`, and `formatValue` shows `None` as a dash (–). BFS has no g, h or f, so its rows are all dashes after the node. Dijkstra's shows h as 0.
   - **"and N more"** is shown under the table when the queue has more than 20 entries, where N is `queueSize` minus the 20 shown (`moreText`).
   - **When it updates:** `updatePlayback` calls `updateStatePanel`, so the table changes on Run, Play, Step Forward and Step Back, the same as the metrics. It is emptied by Stop (`clearRun`) and by Resize (`setGrid`).
+  - **Every change of step index is covered (part 8).** The index only changes in two methods, and both end by calling `updatePlayback`:
+    - `showStep(i)`: used by Run (step 1), Step Back, and Play when it restarts from step 1.
+    - `stepForward()`: used by Step Forward and each Play tick.
+  - **Nothing is rebuilt for the panel.** `updateStatePanel` reads `steps[i].queueSnapshot` straight from the stored `Step`, so Step Back shows exactly what was recorded for that step.
   - **Showing and hiding:** it is packed with `side="right"` before the canvas in `showPlaybackControls`, and removed in `showEditingControls`, like the other screen 2 parts.
   - **Positions:** the table shows `(x, y)`, the same as the code. The hand trace is written as (row, column), so (4,1) in the trace is `(1, 4)` in the table.
   - **Sizes:** the row height and column widths are worked out from the font, not fixed in pixels (problem 7).
@@ -783,7 +788,7 @@ def test_columns_fit_the_biggest_values_at_any_screen_scaling(root, scaling):
 
 ### 3.4 Testing
 
-**Automated tests: 539, all passing** (`py -m pytest`), including 11 in `tests/test_priority_queue.py`, 137 in `tests/test_dijkstra.py`, 16 in `tests/test_algorithm_menu.py` and 26 in `tests/test_state_panel.py`.
+**Automated tests: 546, all passing** (`py -m pytest`), including 11 in `tests/test_priority_queue.py`, 137 in `tests/test_dijkstra.py`, 16 in `tests/test_algorithm_menu.py` and 33 in `tests/test_state_panel.py`.
 
 **PriorityQueue (11 tests).** The three asked for in the plan are "lowest priority first", "same priority, order it went in" and "`isEmpty` before and after popping".
 
@@ -1020,6 +1025,30 @@ The 36 iteration 2 real-window checks and the 10 dropdown checks were run again 
 | Dijkstra's: 20 rows and "and 19 more" | BFS: dashes for g, h and f |
 |---|---|
 | <img src="screenshots/iteration%203/state_panel_dijkstra_and_n_more.png" width="300"> | <img src="screenshots/iteration%203/state_panel_bfs_dashes.png" width="300"> |
+
+#### Part 8: Panel refreshed on every step change, and BFS
+
+The code from part 7 already did this, so no code was changed. Seven tests were added to `tests/test_state_panel.py` (33 in total) to prove it.
+
+| Test | Checks |
+|---|---|
+| Panel follows every way the step changes (BFS and Dijkstra's) | Clicks Run, Step Forward ×5, Step Back ×3, Play with 4 ticks, Pause, Step Forward to the end, Play (restarts at step 1), then Stop. After each one the rows and "and N more" match `steps[i]` |
+| Stepping back from the end to the start (BFS and Dijkstra's) | Step Back from the last step all the way to step 1; every step's queue is shown, in order |
+| Step Back reads the stored step | Stepping back 4 and forward 4 gives the same rows, and no stored snapshot is changed |
+| BFS queue first in, first out | The queue is worked out from the steps alone: take the front node, add the new frontier at the back. At every step the table shows that order, with dashes for g, h and f |
+| BFS top row is the next node taken | At every step, the top row is the node expanded at the next step |
+
+**Checking the tests against broken versions.**
+
+| Broken version | Tests that failed |
+|---|---|
+| Panel only refreshed on Step Forward | 13 |
+| Step Back redraws the grid and metrics but not the panel | 5 |
+| Play's restart at step 1 doesn't refresh the panel | 2 |
+| BFS queue shown back to front | 3 |
+| Rows sorted by position instead of queue order | 12 |
+
+The 36 iteration 2 checks, 10 dropdown checks and 8 state panel checks were run again in the real window, and all passed.
 
 ### 3.5 Still to do
 
