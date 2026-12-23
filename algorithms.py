@@ -1,7 +1,29 @@
+import heapq
 from collections import deque
 from itertools import islice
 
 MAX_SNAPSHOT = 20
+
+
+class PriorityQueue:
+    def __init__(self):
+        # A list kept in heap order by heapq. Each entry is (priority, counter, node).
+        self.heap = []
+        # Goes up by one for every push. If two entries have the same priority,
+        # the lower counter (the one pushed first) comes out first, and Python
+        # never has to compare two nodes, which it can't do.
+        self.counter = 0
+
+    def push(self, node, priority):
+        heapq.heappush(self.heap, (priority, self.counter, node))
+        self.counter += 1
+
+    def pop(self):
+        priority, counter, node = heapq.heappop(self.heap)
+        return node
+
+    def isEmpty(self):
+        return len(self.heap) == 0
 
 
 class Step:
