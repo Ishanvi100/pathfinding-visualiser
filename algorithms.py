@@ -26,14 +26,9 @@ class PriorityQueue:
         return len(self.heap) == 0
 
     def size(self):
-        # Every entry still in the heap, including out-of-date ones.
+        # Every entry still in the heap, including out-of-date ones. Dijkstra's
+        # uses validEntries for queueSize instead.
         return len(self.heap)
-
-    def firstEntries(self, limit):
-        # The first "limit" entries as (node, priority), in the order pop() would
-        # return them. Used for the Step record's queueSnapshot. The heap list
-        # itself is only partly sorted, so it can't be read from the front.
-        return [(node, priority) for priority, counter, node in heapq.nsmallest(limit, self.heap)]
 
 
 class Step:
@@ -162,7 +157,7 @@ class Dijkstra(Algorithm):
                 continue
             self.expanded.add(current)
             if current is end:
-                self.recordStep(current, [], self.queueEntries(priorityQueue), priorityQueue.size())
+                self.recordQueueStep(current, [], priorityQueue)
                 return self.steps, self.reconstructPath(end)
 
             newFrontier = []
@@ -175,10 +170,28 @@ class Dijkstra(Algorithm):
                     self.parent[neighbour] = current
                     priorityQueue.push(neighbour, newCost)
                     newFrontier.append(neighbour)
-            self.recordStep(current, newFrontier, self.queueEntries(priorityQueue), priorityQueue.size())
+            self.recordQueueStep(current, newFrontier, priorityQueue)
 
         return self.steps, []  # no path found
 
-    def queueEntries(self, priorityQueue):
-        # (node, g, h, f): Dijkstra's has no heuristic, so h is None and f = g.
-        return [(node, g, None, g) for node, g in priorityQueue.firstEntries(MAX_SNAPSHOT)]
+    def validEntries(self, priorityQueue):
+        # The heap's list isn't in pop order, and it can still hold out-of-date
+        # copies of a node, so it can't be shown as it is.
+        # 1. Remove out-of-date entries: the node has already been expanded, or
+        #    the entry's priority is higher than the node's current cost.
+        valid = []
+        for priority, counter, node in priorityQueue.heap:
+            if node in self.expanded or priority > self.cost[node]:
+                continue
+            valid.append((priority, counter, node))
+        # 2. Sort what's left. The counter breaks ties the same way pop() does.
+        valid.sort()
+        return valid
+
+    def recordQueueStep(self, current, newFrontier, priorityQueue):
+        valid = self.validEntries(priorityQueue)
+        # 3. Take the first 20. Each entry is (node, g, h, f): Dijkstra's has no
+        #    heuristic, so h is 0 and f = g.
+        snapshot = [(node, g, 0, g) for g, counter, node in valid[:MAX_SNAPSHOT]]
+        # queueSize counts only the valid entries, not the raw heap length.
+        self.recordStep(current, newFrontier, snapshot, len(valid))

@@ -590,6 +590,7 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
 |---|---|---|---|
 | 2 | `PriorityQueue` class | `algorithms.py`, `tests/test_priority_queue.py` | decc866 |
 | 3 | Dijkstra's algorithm, plus `size()` and `firstEntries()` on `PriorityQueue` for the `Step` record | `algorithms.py`, `tests/test_dijkstra.py` | 597cdc2 |
+| 4 | Queue snapshot for Dijkstra's: out-of-date entries removed, then sorted, then the first 20; `queueSize` counts only valid entries. `firstEntries()` removed, as nothing uses it now | `algorithms.py`, `tests/test_dijkstra.py` | not yet committed |
 
 ### 3.2 How the main parts work
 
@@ -597,12 +598,17 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
   - **Inside:** a plain list kept in heap order by Python's `heapq` module, plus an insertion counter. Each entry is stored as `(priority, counter, node)`, as in the design.
   - **Why the counter is needed.** When two entries have the same priority, Python compares the next item in the tuple. Without the counter that would be the node itself, and `Node` objects can't be compared, so the program would crash with a `TypeError`. With the counter, the entry pushed first always wins a tie, and two nodes are never compared.
   - **Same node more than once.** The queue allows the same node to be pushed more than once with different priorities; the cheaper copy comes out first.
-  - **Two helpers for Dijkstra's `Step` records:** `size()` gives `queueSize`, and `firstEntries(limit)` gives the first entries in the order `pop()` would return them, for `queueSnapshot`. It uses `heapq.nsmallest`, because the heap list is only partly sorted and can't simply be read from the front.
+  - **`size()`:** the raw number of entries in the heap, out-of-date copies included. (Part 3 also added `firstEntries(limit)`, which read the first entries in pop order with `heapq.nsmallest`. Part 4 replaced it, because it could show out-of-date entries.)
 - **Dijkstra's.** A subclass of `Algorithm` that follows the pseudocode line by line.
   - **Setup:** every node starts with cost `float('inf')`, and the start has cost 0. Python can compare a whole number with infinity directly.
   - **Main loop:** the cheapest node is popped. If it is already in the `expanded` set, it is an out-of-date entry and is skipped, with no step recorded. Otherwise it is added to `expanded`, and for each neighbour that is not a wall and not yet expanded, `newCost = cost[current] + neighbour.weight`. If this is cheaper than the neighbour's cost, the cost and parent are updated, the neighbour is pushed, and it is added to `newFrontier`.
   - **Stopping:** it stops when the end node is expanded. If the queue runs out first, there is no path.
-  - **Snapshot:** each queue entry is recorded as `(node, g, None, g)`. Dijkstra's has no heuristic, so `h` is `None` and `f = g`.
+  - **Snapshot (part 4).** The heap's list isn't in pop order, and it can still hold out-of-date copies of a node, so `validEntries` builds the snapshot in three steps:
+    1. **Remove out-of-date entries:** ones whose node is already in `expanded`, or whose priority is higher than that node's current `cost`.
+    2. **Sort what's left.** Each entry is `(priority, counter, node)`, so sorting puts ties in the order they were pushed, the same as `pop()`.
+    3. **Take the first 20.**
+    - Each entry is recorded as `(node, g, 0, g)`. Dijkstra's has no heuristic, so `h` is 0 and `f = g`.
+    - `queueSize` is the number of valid entries, not the raw length of the heap.
   - **Weights:** the cost of a move is the weight of the cell stepped onto: 1 for empty, 5 for weighted.
 
 ### 3.3 Problems found and fixed
@@ -613,8 +619,9 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
 | 1 | PriorityQueue: 1,000 random items | **Passed** even with the counter taken out | Values 0, 1, 2… were pushed in increasing order, so comparing numbers gave the same order as the counter | Values pushed as `-i` (counting down) | Fails without the counter, passes with it |
 | 2 | Dijkstra's: start next to end | **Failed**: `3 == 2` | (2, 1), above the start, also costs 1 and is found first, so it is expanded before the end. The algorithm was right; the test was wrong. | Test checks the exact nodes expanded | Passes |
 | 2 | Dijkstra's: out-of-date entries really happen | **Failed**: `36 > 36` (no node pushed twice) | With cell weights, out-of-date entries can't happen (below) | Replaced by 3 tests that force out-of-date entries or check they never occur | All 3 pass |
+| 4 | Snapshot: `queueSize` is the valid entries, not the raw heap length | **Failed**: `39 == 109` | The test assumed every dearer copy was still in the heap at the end. Most had already been popped and skipped, after their node was expanded. | Checks that the heap holds at least two entries for each valid one: each valid entry still has its dearer copy behind it | Passes |
 
-**No change was made to `algorithms.py` for any of these.** In every case the test was wrong, not the code, so the test was corrected. The original versions of the two Dijkstra's tests were rerun against the final `algorithms.py`: they still fail the same way (`3 == 2` and `36 > 36`), and the replacement tests pass against that same code.
+**No change was made to `algorithms.py` for any of these.** In every case the test was wrong, not the code, so the test was corrected. The original versions of the two part 2 Dijkstra's tests were rerun against the final `algorithms.py`: they still fail the same way (`3 == 2` and `36 > 36`), and the replacement tests pass against that same code.
 
 **1. PriorityQueue tests that passed by luck (`tests/test_priority_queue.py`).** The tests were run against a copy of `PriorityQueue` storing `(priority, node)` without the counter. At first only 2 of 11 failed. After the change, 4 fail without the counter and all 11 pass with it, because `push` stores `(priority, self.counter, node)`.
 ```python
@@ -667,9 +674,18 @@ def test_out_of_date_entries_are_skipped(monkeypatch):
     assert len(expandedNodes) == len(set(expandedNodes))
 ```
 
+**4. Snapshot `queueSize` test (`tests/test_dijkstra.py`).** `StalePushQueue` pushes every entry twice, the second copy 10 dearer. Once a node is expanded, its dearer copy is popped later and skipped, so it leaves the heap. Only the copies of nodes still waiting stay behind.
+```python
+# Before: assumed none of the dearer copies had left the heap
+assert queue.size() == 2 * steps[-1].queueSize + 2 * len(steps) - 1
+
+# After: each valid entry still has its dearer copy waiting behind it
+assert queue.size() >= 2 * steps[-1].queueSize
+```
+
 ### 3.4 Testing
 
-**Automated tests: 451, all passing** (`py -m pytest`), including 11 in `tests/test_priority_queue.py` and 91 in `tests/test_dijkstra.py`.
+**Automated tests: 458, all passing** (`py -m pytest`), including 11 in `tests/test_priority_queue.py` and 98 in `tests/test_dijkstra.py`.
 
 **PriorityQueue (11 tests).** The three asked for in the plan are "lowest priority first", "same priority, order it went in" and "`isEmpty` before and after popping".
 
@@ -687,7 +703,7 @@ def test_out_of_date_entries_are_skipped(monkeypatch):
 | Decimal priorities | 2.25 before 2.5 before 10.0 | No |
 | Pop from an empty queue | Raises an `IndexError` | No |
 
-**Dijkstra's (91 tests).**
+**Dijkstra's (98 tests).**
 
 | Area | Checks |
 |---|---|
@@ -697,17 +713,24 @@ def test_out_of_date_entries_are_skipped(monkeypatch):
 | Expanded set | Each node expanded once on a hand-made grid and on 20 random weighted grids; out-of-date entries are skipped and record no step; normal cell weights never create out-of-date entries |
 | Order | Nodes come out cheapest first; equal costs come out in the order found (up, right, down, left) |
 | Steps | First step expands the start; last step expands the end with an empty frontier; numbered from 1; `newFrontier` never holds an expanded node or a wall |
-| Snapshot | Entries are `(node, g, None, g)` in pop order; capped at 20 while `queueSize` is not; the first entry is the node expanded next |
+| Snapshot | Entries are `(node, g, 0, g)` in pop order; capped at 20 while `queueSize` is not; the first entry is the node expanded next |
+| Out-of-date entries in the snapshot (part 4) | Expanded nodes removed; entries dearer than the node's current cost removed; an entry equal to the cost kept; sorted with ties in push order, without removing anything from the queue; with a dearer copy of every entry pushed, every snapshot and `queueSize` match a normal run; `queueSize` is smaller than the raw heap; an expanded node is never shown; on a 30×30 weighted grid, the snapshot is sorted, at most 20 entries, and never shows a node twice |
 | No path | Walled-in start gives an empty path and one step; a wall splitting the grid expands each of the 50 reachable cells once |
 | Other | Running twice starts fresh; the grid is not changed; a 100×100 grid with 3,000 weights finishes in under 2 seconds |
 
-**Checking the tests against broken versions.** The tests were run against three copies of Dijkstra's, each with one line broken. All three were caught, and the counts came out the same when rerun.
+**Checking the tests against broken versions.** The tests were run against copies of Dijkstra's, each with one line broken. Every one was caught.
 
 | Broken version | Tests that failed | The line in the real code that makes them pass |
 |---|---|---|
 | Skip line removed | 2: `test_out_of_date_entries_are_skipped`, `test_no_step_is_recorded_for_a_skipped_entry` | `if current in self.expanded: continue`, straight after the pop and before a step is recorded |
 | Every cell costs 1 (weights ignored) | 19 | `newCost = self.cost[current] + neighbour.weight`, so a weighted cell adds 5 instead of 1 |
 | Queue pops the highest cost first | 40 | `heapq.heappush(self.heap, (priority, self.counter, node))` stores the priority as it is, so `heapq` (smallest first) pops the lowest cost first |
+| Snapshot keeps expanded nodes | 2 | `if node in self.expanded or ...: continue` in `validEntries` |
+| Snapshot keeps entries dearer than the current cost | 3 | `... or priority > self.cost[node]: continue` |
+| Snapshot not sorted | 4 | `valid.sort()` |
+| Snapshot ties in reverse push order | 2 | `valid.sort()` sorts on the whole `(priority, counter, node)` tuple, so the counter breaks ties |
+| `queueSize` uses the raw heap length | 3 | `self.recordStep(current, newFrontier, snapshot, len(valid))` |
+| `h` recorded as `None` | 1 | `(node, g, 0, g)` |
 
 ### 3.5 Still to do
 

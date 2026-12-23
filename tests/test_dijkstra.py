@@ -285,14 +285,14 @@ def test_steps_are_numbered_from_one():
     assert [step.stepNumber for step in steps] == list(range(1, len(steps) + 1))
 
 
-def test_snapshot_entries_are_node_g_none_g_in_pop_order():
+def test_snapshot_entries_are_node_g_zero_g_in_pop_order():
     grid = makeGrid(8, 8, (0, 0), (7, 7), weights=[(1, 1), (2, 0), (0, 3)])
     steps, path = Dijkstra().run(grid)
     for step in steps:
         gs = [g for node, g, h, f in step.queueSnapshot]
         assert gs == sorted(gs)
         for node, g, h, f in step.queueSnapshot:
-            assert h is None
+            assert h == 0
             assert f == g
 
 
@@ -377,10 +377,121 @@ def test_priority_queue_size_counts_every_entry():
     assert queue.size() == 1
 
 
-def test_priority_queue_first_entries_are_in_pop_order_and_do_not_remove_anything():
+# --- Queue snapshot: out-of-date entries removed, sorted, first 20 ---
+
+class StalePushQueue(PriorityQueue):
+    """Also pushes a dearer copy of every entry, which is out of date at once.
+    Keeps every queue it makes, so the tests can look at the raw heap."""
+    made = []
+
+    def __init__(self):
+        super().__init__()
+        StalePushQueue.made.append(self)
+
+    def push(self, node, priority):
+        super().push(node, priority)
+        super().push(node, priority + 10)
+
+
+def snapshotView(steps):
+    return [([(positions([node])[0], g, h, f) for node, g, h, f in step.queueSnapshot], step.queueSize)
+            for step in steps]
+
+
+def makeEntryTester(expanded=(), costs=None):
+    # A Dijkstra object with its expanded set and costs filled in by hand.
+    algorithm = Dijkstra()
+    algorithm.expanded = set(expanded)
+    algorithm.cost = costs or {}
+    return algorithm
+
+
+def test_valid_entries_removes_expanded_nodes():
     queue = PriorityQueue()
-    for name, priority in [("d", 4), ("b", 2), ("a", 1), ("c", 2), ("e", 9)]:
+    queue.push("a", 1)
+    queue.push("b", 2)
+    algorithm = makeEntryTester(expanded={"a"}, costs={"a": 1, "b": 2})
+    assert [node for g, counter, node in algorithm.validEntries(queue)] == ["b"]
+
+
+def test_valid_entries_removes_entries_dearer_than_the_current_cost():
+    queue = PriorityQueue()
+    queue.push("a", 7)   # found first at 7 ...
+    queue.push("a", 3)   # ... then more cheaply at 3
+    queue.push("b", 5)
+    algorithm = makeEntryTester(costs={"a": 3, "b": 5})
+    assert [(node, g) for g, counter, node in algorithm.validEntries(queue)] == [("a", 3), ("b", 5)]
+
+
+def test_valid_entries_keeps_an_entry_equal_to_the_current_cost():
+    queue = PriorityQueue()
+    queue.push("a", 4)
+    algorithm = makeEntryTester(costs={"a": 4})
+    assert len(algorithm.validEntries(queue)) == 1
+
+
+def test_valid_entries_are_sorted_with_ties_in_push_order():
+    queue = PriorityQueue()
+    pushes = [("z", 5), ("y", 1), ("x", 5), ("w", 1), ("v", 5), ("u", 0)]
+    for name, priority in pushes:
         queue.push(name, priority)
-    assert queue.firstEntries(3) == [("a", 1), ("b", 2), ("c", 2)]
-    assert queue.size() == 5
-    assert [queue.pop() for _ in range(5)] == ["a", "b", "c", "d", "e"]
+    algorithm = makeEntryTester(costs=dict(pushes))
+    assert [node for g, counter, node in algorithm.validEntries(queue)] == ["u", "y", "w", "z", "x", "v"]
+    # validEntries only reads the heap: nothing is removed from the queue.
+    assert queue.size() == 6
+    assert [queue.pop() for _ in range(6)] == ["u", "y", "w", "z", "x", "v"]
+
+
+def test_out_of_date_entries_are_left_out_of_the_snapshot_and_queue_size(monkeypatch):
+    # The dearer copies change nothing the user sees: every snapshot and
+    # queueSize match a normal run exactly.
+    grid = weightedGrid()
+    normalSteps, normalPath = Dijkstra().run(grid)
+    monkeypatch.setattr("algorithms.PriorityQueue", StalePushQueue)
+    staleSteps, stalePath = Dijkstra().run(grid)
+    assert snapshotView(staleSteps) == snapshotView(normalSteps)
+
+
+def test_queue_size_is_the_valid_entries_not_the_raw_heap_length(monkeypatch):
+    grid = weightedGrid()
+    StalePushQueue.made = []
+    monkeypatch.setattr("algorithms.PriorityQueue", StalePushQueue)
+    steps, path = Dijkstra().run(grid)
+    queue = StalePushQueue.made[-1]
+    # The heap still holds the dearer copies, but queueSize leaves them out.
+    assert queue.size() > steps[-1].queueSize
+    # Each valid entry still has its dearer copy waiting behind it.
+    assert queue.size() >= 2 * steps[-1].queueSize
+
+
+def test_snapshot_never_shows_an_expanded_node(monkeypatch):
+    # Every node pushed twice: after a node is expanded, its other copy stays
+    # in the heap and must not be shown.
+    monkeypatch.setattr("algorithms.PriorityQueue", DoublePushQueue)
+    grid = weightedGrid()
+    algorithm = Dijkstra()
+    steps, path = algorithm.run(grid)
+    expandedSoFar = set()
+    for step in steps:
+        expandedSoFar.add(step.currentNode)
+        for node, g, h, f in step.queueSnapshot:
+            assert node not in expandedSoFar
+
+
+def test_snapshot_holds_the_twenty_cheapest_valid_entries(monkeypatch):
+    # A big open grid with weights, so the queue is well over 20 entries.
+    rng = random.Random(7)
+    cells = [(x, y) for x in range(30) for y in range(30) if (x, y) not in ((15, 15), (0, 0))]
+    grid = makeGrid(30, 30, (15, 15), (0, 0), weights=rng.sample(cells, 250))
+    StalePushQueue.made = []
+    monkeypatch.setattr("algorithms.PriorityQueue", StalePushQueue)
+    algorithm = Dijkstra()
+    steps, path = algorithm.run(grid)
+    assert max(step.queueSize for step in steps) > MAX_SNAPSHOT
+    for step in steps:
+        gs = [g for node, g, h, f in step.queueSnapshot]
+        assert gs == sorted(gs)
+        assert len(step.queueSnapshot) == min(MAX_SNAPSHOT, step.queueSize)
+        # The dearer copies are never shown, so no node appears twice.
+        nodes = [node for node, g, h, f in step.queueSnapshot]
+        assert len(nodes) == len(set(nodes))
