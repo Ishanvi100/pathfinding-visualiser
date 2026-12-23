@@ -1,4 +1,5 @@
 import tkinter as tk
+from tkinter import font as tkfont
 from tkinter import ttk
 
 CANVAS_SIZE = 600
@@ -40,10 +41,35 @@ MIN_SPEED = 50  # milliseconds between steps while playing
 MAX_SPEED = 2000
 DEFAULT_SPEED = 200
 
+# Internal state panel: one row per queue entry in the Step's snapshot.
+# (key, heading, widest text it must fit). Widths are measured in the real font,
+# so they scale with the screen: the largest grid is 100x100, and the dearest
+# cost is under 100,000 (10,000 cells at most 5 each).
+STATE_COLUMNS = [("node", "Node", "(100, 100)"), ("g", "g", "00000"), ("h", "h", "00000"), ("f", "f", "00000")]
+STATE_STYLE = "State.Treeview"
+STATE_ROWS = 20  # the snapshot holds at most 20 entries
+NO_VALUE = "–"   # shown wherever a value is None (BFS has no g, h or f)
+
 UNTOUCHED = "untouched"
 FRONTIER = "frontier"
 VISITED = "visited"
 PATH = "path"
+
+
+def formatValue(value):
+    return NO_VALUE if value is None else str(value)
+
+
+def stateRow(entry):
+    # A snapshot entry (node, g, h, f) as the text shown in each column.
+    node, g, h, f = entry
+    return (f"({node.x}, {node.y})", formatValue(g), formatValue(h), formatValue(f))
+
+
+def moreText(step):
+    # The snapshot stops at 20 entries; queueSize counts all of them.
+    hidden = step.queueSize - len(step.queueSnapshot)
+    return f"and {hidden} more" if hidden > 0 else ""
 
 
 def displayStateAt(grid, steps, i, path):
@@ -177,6 +203,7 @@ class Visualiser:
         self.speedScale.pack(side="right")
 
         self.buildMetricsPanel()
+        self.buildStatePanel()
 
     def buildMetricsPanel(self):
         # Also only shown on screen 2. Fixed widths stop the labels shifting
@@ -196,6 +223,42 @@ class Visualiser:
         self.stepLabel = tk.Label(panel, text="", width=19, anchor="w")
         self.stepLabel.pack(side="left")
 
+    def buildStatePanel(self):
+        # Only shown on screen 2, to the right of the grid.
+        panel = tk.LabelFrame(self.root, text="Internal state")
+        self.statePanel = panel
+
+        tk.Label(panel, text="Queue (next out at the top)", anchor="w").pack(fill="x", padx=5)
+        # The default row height is fixed in pixels, which clips the text on a
+        # high-DPI screen, so it is set from the height of the font instead.
+        font = tkfont.nametofont("TkDefaultFont")
+        ttk.Style(self.root).configure(STATE_STYLE, rowheight=font.metrics("linespace") + 4)
+        self.stateTable = ttk.Treeview(
+            panel, columns=[key for key, _, _ in STATE_COLUMNS], show="headings",
+            height=STATE_ROWS, selectmode="none", style=STATE_STYLE,
+        )
+        for key, heading, widest in STATE_COLUMNS:
+            self.stateTable.heading(key, text=heading)
+            self.stateTable.column(key, width=font.measure(widest) + 16, anchor="center", stretch=False)
+        self.stateTable.pack(padx=5)
+
+        self.moreLabel = tk.Label(panel, text="", anchor="w")
+        self.moreLabel.pack(fill="x", padx=5, pady=(2, 5))
+
+    def updateStatePanel(self):
+        self.stateTable.delete(*self.stateTable.get_children())
+        if self.currentStep is None:
+            self.moreLabel.config(text="")
+            return
+        step = self.steps[self.currentStep]
+        for entry in step.queueSnapshot:
+            self.stateTable.insert("", "end", values=stateRow(entry))
+        self.moreLabel.config(text=moreText(step))
+
+    def stateRows(self):
+        # The text in each row of the table, top to bottom.
+        return [tuple(self.stateTable.item(row, "values")) for row in self.stateTable.get_children()]
+
     def getSpeed(self):
         return int(self.speedScale.get())
 
@@ -203,10 +266,12 @@ class Visualiser:
         self.editingControls.pack_forget()
         self.playbackControls.pack(fill="x", padx=5, pady=(5, 0), before=self.canvas)
         self.metricsPanel.pack(fill="x", padx=5, pady=5, before=self.canvas)
+        self.statePanel.pack(side="right", fill="y", padx=(0, 5), before=self.canvas)
 
     def showEditingControls(self):
         self.playbackControls.pack_forget()
         self.metricsPanel.pack_forget()
+        self.statePanel.pack_forget()
         self.editingControls.pack(fill="x", padx=5, pady=5, before=self.canvas)
 
     def setAlgorithmChoices(self, names):
@@ -233,6 +298,7 @@ class Visualiser:
     def updatePlayback(self):
         lastStep = len(self.steps) - 1
         self.updateMetrics()
+        self.updateStatePanel()
         self.stepBackButton.config(state="normal" if self.currentStep > 0 else "disabled")
         self.stepForwardButton.config(
             state="normal" if self.currentStep < lastStep else "disabled"
@@ -247,6 +313,7 @@ class Visualiser:
         self.path = []
         self.currentStep = None
         self.state = None
+        self.updateStatePanel()
         self.drawGrid()
 
     def loadRun(self, steps, path, algorithmName=""):
@@ -290,6 +357,7 @@ class Visualiser:
         self.path = []
         self.currentStep = None
         self.state = None
+        self.updateStatePanel()
         self.redrawAll()
 
     def stepText(self):

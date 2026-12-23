@@ -592,7 +592,8 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
 | 3 | Dijkstra's algorithm, plus `size()` and `firstEntries()` on `PriorityQueue` for the `Step` record | `algorithms.py`, `tests/test_dijkstra.py` | 597cdc2 |
 | 4 | Queue snapshot for Dijkstra's: out-of-date entries removed, then sorted, then the first 20; `queueSize` counts only valid entries. `firstEntries()` removed, as nothing uses it now | `algorithms.py`, `tests/test_dijkstra.py` | db5e7e6 |
 | 5 | Dijkstra's tested before the GUI: the paper grid against the hand trace, T5 and T6 in the terminal, no weights, no duplicates, no path, out-of-date entries | `tests/test_dijkstra.py`, `tests/terminal_t5_t6.py` | 8674214 |
-| 6 | Algorithm dropdown on screen 1 (BFS and Dijkstra's); Run uses whichever is selected | `visualiser.py`, `controller.py`, `algorithms.py`, `tests/test_algorithm_menu.py` | not yet committed |
+| 6 | Algorithm dropdown on screen 1 (BFS and Dijkstra's); Run uses whichever is selected | `visualiser.py`, `controller.py`, `algorithms.py`, `tests/test_algorithm_menu.py` | bdc1799 |
+| 7 | Internal state panel on screen 2: a `ttk.Treeview` with columns Node, g, h, f, a dash for `None`, and "and N more" when the queue has more than 20 entries | `visualiser.py`, `tests/test_state_panel.py` | not yet committed |
 
 ### 3.2 How the main parts work
 
@@ -619,6 +620,14 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
   - BFS is selected at the start. The choice stays through Stop, Clear Grid and Resize.
   - The dropdown is part of the editing controls, so it is hidden on screen 2 and can't be changed during a run.
   - `Dijkstra.name` was changed from "Dijkstra" to "Dijkstra's", so the dropdown and the metrics panel use the same name. The algorithm label in the metrics panel was widened from 16 to 22 characters so "Algorithm: Dijkstra's" fits.
+- **Internal state panel (part 7).** An "Internal state" frame to the right of the grid on screen 2, holding a `ttk.Treeview` titled "Queue (next out at the top)".
+  - **Columns:** Node, g, h, f. Headings only (`show="headings"`), so there is no empty tree column down the left. Rows can't be selected, as the table is only for reading.
+  - **Each row** is one entry of the current `Step`'s `queueSnapshot`, in pop order. `stateRow` turns `(node, g, h, f)` into text: the node as `(x, y)`, for example `(3, 4)`, and `formatValue` shows `None` as a dash (–). BFS has no g, h or f, so its rows are all dashes after the node. Dijkstra's shows h as 0.
+  - **"and N more"** is shown under the table when the queue has more than 20 entries, where N is `queueSize` minus the 20 shown (`moreText`).
+  - **When it updates:** `updatePlayback` calls `updateStatePanel`, so the table changes on Run, Play, Step Forward and Step Back, the same as the metrics. It is emptied by Stop (`clearRun`) and by Resize (`setGrid`).
+  - **Showing and hiding:** it is packed with `side="right"` before the canvas in `showPlaybackControls`, and removed in `showEditingControls`, like the other screen 2 parts.
+  - **Positions:** the table shows `(x, y)`, the same as the code. The hand trace is written as (row, column), so (4,1) in the trace is `(1, 4)` in the table.
+  - **Sizes:** the row height and column widths are worked out from the font, not fixed in pixels (problem 7).
 
 ### 3.3 Problems found and fixed
 
@@ -631,8 +640,10 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
 | 4 | Snapshot: `queueSize` is the valid entries, not the raw heap length | **Failed**: `39 == 109` | The test assumed every dearer copy was still in the heap at the end. Most had already been popped and skipped, after their node was expanded. | Checks that the heap holds at least two entries for each valid one: each valid entry still has its dearer copy behind it | Passes |
 | 5 | Paper grid with out-of-date entries pushed on purpose | **Passed** even with the skip line removed | The dearer copies cost 10 more, so all of them cost at least 10. The end is reached at g = 5, so the run stopped before any copy came out, and the skip line was never needed | A second test queue whose copies cost only 1 more, so they come out before the end and have to be skipped | Fails without the skip line, passes with it |
 | 6 | Dropdown: the two choices give different paths | **Failed**: `10 < 10` (both paths the same length) | On the test grid (start and end on row 5, a band of weights with a gap at the top), going round cost 19 and going through cost 13, so Dijkstra's correctly went straight through, the same as BFS. The test grid was wrong, not the code | Start and end moved to row 1, next to the gap: going round now costs 11 and going through costs 13 | Passes: BFS 9 moves, cost 13; Dijkstra's 11 moves, cost 11 |
+| 7 | State panel in the real window | All 23 tests passed, but **the screenshot showed clipped rows**: commas looked like full stops and the bottom row was cut off | The Treeview's default row height is fixed in pixels. On this high-DPI screen the font is taller than that. The 70-pixel Node column was also too narrow for positions like "(100, 100)" | Row height set from the font's line height, and each column's width measured from the widest text it must hold | Rows readable in the screenshot; 2 new tests |
+| 7 | Column width test | **Passed** even with the old fixed widths put back | The hidden test window isn't DPI-aware, so the font is smaller there and fits in 70 pixels | The test builds the panel at normal and at double scaling (`tk scaling 2.0`, like a 200% screen) | Fails with fixed widths at double scaling, passes with measured widths |
 
-**No change was made to `algorithms.py` for any of these.** In every case the test was wrong, not the code, so the test was corrected. The original versions of the two part 2 Dijkstra's tests were rerun against the final `algorithms.py`: they still fail the same way (`3 == 2` and `36 > 36`), and the replacement tests pass against that same code.
+**Problems 1 to 6 needed no change to the code.** In each of them the test was wrong, not the code, so the test was corrected. Problem 7 was a real problem in `visualiser.py`, found from a screenshot rather than a failing test. The original versions of the two part 2 Dijkstra's tests were rerun against the final `algorithms.py`: they still fail the same way (`3 == 2` and `36 > 36`), and the replacement tests pass against that same code.
 
 **1. PriorityQueue tests that passed by luck (`tests/test_priority_queue.py`).** The tests were run against a copy of `PriorityQueue` storing `(priority, node)` without the counter. At first only 2 of 11 failed. After the change, 4 fail without the counter and all 11 pass with it, because `push` stores `(priority, self.counter, node)`.
 ```python
@@ -734,9 +745,45 @@ assert (len(bfsPath) - 1, cost(bfsPath)) == (9, 13)
 assert (len(dijkstraPath) - 1, cost(dijkstraPath)) == (11, 11)
 ```
 
+**7. State panel row height and column widths (`visualiser.py`).**
+```python
+# Before: fixed pixel sizes
+STATE_COLUMNS = [("node", "Node", 70), ("g", "g", 50), ("h", "h", 50), ("f", "f", 50)]
+...
+self.stateTable = ttk.Treeview(panel, columns=..., show="headings",
+                               height=STATE_ROWS, selectmode="none")
+for key, heading, width in STATE_COLUMNS:
+    self.stateTable.column(key, width=width, anchor="center", stretch=False)
+
+# After: sizes measured from the font, so they scale with the screen
+STATE_COLUMNS = [("node", "Node", "(100, 100)"), ("g", "g", "00000"),
+                 ("h", "h", "00000"), ("f", "f", "00000")]
+...
+font = tkfont.nametofont("TkDefaultFont")
+ttk.Style(self.root).configure(STATE_STYLE, rowheight=font.metrics("linespace") + 4)
+self.stateTable = ttk.Treeview(panel, columns=..., show="headings",
+                               height=STATE_ROWS, selectmode="none", style=STATE_STYLE)
+for key, heading, widest in STATE_COLUMNS:
+    self.stateTable.column(key, width=font.measure(widest) + 16, anchor="center", stretch=False)
+```
+
+**7b. Column width test (`tests/test_state_panel.py`).**
+```python
+# Before: only checked at the hidden window's normal scaling
+def test_node_column_fits_the_biggest_position(app):
+    ...
+
+# After: checked at normal and double scaling
+@pytest.mark.parametrize("scaling", [1.0, 2.0])
+def test_columns_fit_the_biggest_values_at_any_screen_scaling(root, scaling):
+    root.tk.call("tk", "scaling", scaling)
+    visualiser = Visualiser(root, Grid(10, 10))
+    ...
+```
+
 ### 3.4 Testing
 
-**Automated tests: 513, all passing** (`py -m pytest`), including 11 in `tests/test_priority_queue.py`, 137 in `tests/test_dijkstra.py` and 16 in `tests/test_algorithm_menu.py`.
+**Automated tests: 539, all passing** (`py -m pytest`), including 11 in `tests/test_priority_queue.py`, 137 in `tests/test_dijkstra.py`, 16 in `tests/test_algorithm_menu.py` and 26 in `tests/test_state_panel.py`.
 
 **PriorityQueue (11 tests).** The three asked for in the plan are "lowest priority first", "same priority, order it went in" and "`isEmpty` before and after popping".
 
@@ -925,6 +972,54 @@ Screenshots are in `screenshots/iteration 3/`.
 | <img src="screenshots/iteration%203/dijkstras_run_finished.png" width="300"> | <img src="screenshots/iteration%203/bfs_run_finished_same_grid.png" width="300"> |
 
 Also saved: [dropdown_closed_BFS.png](screenshots/iteration%203/dropdown_closed_BFS.png).
+
+#### Part 7: Internal state panel
+
+**Automated tests (26, `tests/test_state_panel.py`).**
+
+| Area | Checks |
+|---|---|
+| Formatting | `None` shows as "–"; numbers, including 0, show as they are; a node shows as "(3, 4)"; a BFS row is the node then three dashes; "and N more" appears only above 20 entries (checked at 0, 1, 19, 20, 21 and 35) |
+| The panel | A `ttk.Treeview` with columns Node, g, h, f and headings only; room for 20 rows; rows tall enough for the font; columns wide enough for "(100, 100)" and a 5-digit cost at normal and double scaling |
+| Screens | Hidden on screen 1; shown on screen 2 to the right of the grid; Stop hides it and empties it |
+| What it shows | Dijkstra's on the paper grid matches the hand trace's queue at all 11 steps; step 1 shows (0, 0), (0, 2), (1, 1) with g 1, 1, 5; Step Back shows the earlier queue again; each Play tick updates it; BFS rows have dashes; a walled-in start shows an empty table; on a 40×40 grid, for BFS and Dijkstra's at every step, the rows match the snapshot, there are never more than 20, and "and N more" is right |
+
+**Checking the tests against broken versions.**
+
+| Broken version | Tests that failed |
+|---|---|
+| `None` shown as the text "None" | 3 |
+| Node shown as (y, x) | 7 |
+| Node shown as (3,4) with no space | 7 |
+| "and 0 more" shown when nothing is hidden | 8 |
+| N counts the whole queue, not just the hidden part | 8 |
+| Table not updated on each step | 7 |
+| Old rows not cleared before adding new ones | 6 |
+| Panel not hidden on screen 1 | 1 |
+| Table not emptied by Stop | 1 |
+| Default row height (before problem 7) | 1 |
+| Fixed pixel widths (before problem 7) | 1 (after problem 7b) |
+
+**Real window (8 of 8 passed).** The paper grid was run with Dijkstra's by clicking Run, then Step Forward 7 times, then Play, then Stop. Then a 30×30 grid was run with Dijkstra's and with BFS.
+
+| Check | Result |
+|---|---|
+| Panel appears after Run, to the right of the grid | Pass |
+| Step 8 shows the tie: (1, 1) above the end (3, 1), both g = 5 | Pass |
+| Play reaches the last step, and the queue is (2, 4), (1, 2), (2, 1) as in the hand trace | Pass |
+| Stop hides and empties the panel | Pass |
+| Dijkstra's on 30×30, step 151: 20 rows and "and 19 more" (queue of 39) | Pass |
+| BFS on 30×30, step 61: dashes for g, h and f, and "and 4 more" (queue of 24) | Pass |
+
+The 36 iteration 2 real-window checks and the 10 dropdown checks were run again and all passed.
+
+| Paper grid, step 8 (the tie) | Paper grid, last step |
+|---|---|
+| <img src="screenshots/iteration%203/state_panel_dijkstra_paper_step8.png" width="300"> | <img src="screenshots/iteration%203/state_panel_dijkstra_paper_last_step.png" width="300"> |
+
+| Dijkstra's: 20 rows and "and 19 more" | BFS: dashes for g, h and f |
+|---|---|
+| <img src="screenshots/iteration%203/state_panel_dijkstra_and_n_more.png" width="300"> | <img src="screenshots/iteration%203/state_panel_bfs_dashes.png" width="300"> |
 
 ### 3.5 Still to do
 
