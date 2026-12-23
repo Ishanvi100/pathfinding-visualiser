@@ -24,7 +24,9 @@
   - [3.2 How the main parts work](#32-how-the-main-parts-work)
   - [3.3 Problems found and fixed](#33-problems-found-and-fixed)
   - [3.4 Testing](#34-testing)
-  - [3.5 Still to do](#35-still-to-do)
+  - [3.5 Wrap-up tests](#35-wrap-up-tests)
+  - [3.6 Evidence](#36-evidence)
+  - [3.7 Still to do](#37-still-to-do)
 
 ---
 
@@ -594,7 +596,8 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
 | 5 | Dijkstra's tested before the GUI: the paper grid against the hand trace, T5 and T6 in the terminal, no weights, no duplicates, no path, out-of-date entries | `tests/test_dijkstra.py`, `tests/terminal_t5_t6.py` | 8674214 |
 | 6 | Algorithm dropdown on screen 1 (BFS and Dijkstra's); Run uses whichever is selected | `visualiser.py`, `controller.py`, `algorithms.py`, `tests/test_algorithm_menu.py` | bdc1799 |
 | 7 | Internal state panel on screen 2: a `ttk.Treeview` with columns Node, g, h, f, a dash for `None`, and "and N more" when the queue has more than 20 entries | `visualiser.py`, `tests/test_state_panel.py` | ed0c704 |
-| 8 | State panel checked on every step change, including Step Back, and for BFS's queue order. No code change was needed, only new tests | `tests/test_state_panel.py` | not yet committed |
+| 8 | State panel checked on every step change, including Step Back, and for BFS's queue order. No code change was needed, only new tests | `tests/test_state_panel.py` | c9687d2 |
+| 9 | Wrap-up: T5, T6 and T9 (with Dijkstra's) run in the real window; T13 and T14 rechecked with the panel | `screenshots/iteration 3/`, `development_log.md` | not yet committed |
 
 ### 3.2 How the main parts work
 
@@ -1050,6 +1053,56 @@ The code from part 7 already did this, so no code was changed. Seven tests were 
 
 The 36 iteration 2 checks, 10 dropdown checks and 8 state panel checks were run again in the real window, and all passed.
 
-### 3.5 Still to do
+### 3.5 Wrap-up tests
 
+**Test plan results.** All run in the real window, using real clicks on the canvas, the actual buttons, and the algorithm dropdown. Grid positions are (x, y) unless marked (row, col).
+
+| No. | Test description / purpose | Test data (input) | Expected outcome | SC | Actual outcome | Pass / Fail |
+|---|---|---|---|---|---|---|
+| T5 | Dijkstra's goes around weighted cells | The 5×5 paper grid, drawn by clicking: start (row 1, col 0), end (row 1, col 3), walls (0,4) and (3,1), weights in rows 1–2, cols 1–2 (row, col). Dijkstra's chosen, Run, step to the end | The path goes around the weighted cells | – | Path (1,0) → (0,0) → (0,1) → (0,2) → (0,3) → (1,3) (row, col): over the top, 5 moves, cost 5, no weighted cells. "Step 11 of 11", status "Finished", metrics "Algorithm: Dijkstra's". Also passed in the terminal in part 5. | Pass |
+| T6 | BFS on the same grid has fewer moves but a higher cost | Same grid as T5; BFS chosen, Run, step to the end | BFS: fewer moves, higher cost than Dijkstra's | – | BFS path (1,0) → (1,1) → (1,2) → (1,3) (row, col): straight through the weights, 3 moves, cost 11. Dijkstra's: 5 moves, cost 5. Also passed in the terminal in part 5. | Pass |
+| T9 (Dijkstra's) | Walled-in start, now with Dijkstra's | 20×20; start (5,10) with walls on all four sides; end (15,10); Dijkstra's chosen; Run, then Play | Empty path, a "no path found" message, no crash or hang | – | Status "Finished – no path found", "Step 1 of 1", "Frontier size: 0", empty path, empty internal state panel. Play did nothing (no timer started). No crash or hang. | Pass |
+| T10 | *Not run yet: the test plan row is needed* | | | | | |
+| T13 (recheck, with panel) | Step forward | 20×20; start (2,2), end (17,15), wall in column 9 from row 0 to 13, weight (5,5). Step Forward clicked 15 times instead of Play. Done once with BFS and once with Dijkstra's | One node expanded and coloured per click; panel and metrics update each time | SC6 | For both algorithms, every click moved exactly one step and turned exactly one new node blue. The metrics changed every click. **The panel changed on all 15 clicks**, and each time it matched that step's stored queue. Ended at "Nodes visited: 16, Step 16 of 257" with 10 rows in the panel. The top row is (0, 1): dashes for BFS, and g = 3, h = 0, f = 3 for Dijkstra's. | Pass |
+| T14 (recheck, with panel) | Step back | Same grid as T13. Step Forward 10 times, then Step Back 3 times. Done once with BFS and once with Dijkstra's | Grid, panel and metrics exactly match step 7 from the way forward | SC6 | For both algorithms it ended on "Step 8 of 257". All 400 cell colours, the metrics, the status and **the panel's 9 rows** were identical to the same step on the way forward. The two screenshots, which include the panel, match pixel for pixel. | Pass |
+
+**Notes:**
+- **T5 and T6 test data.** These used the paper grid from the hand trace, the same grid used in the terminal in part 5.
+- **T13 and T14.** In iteration 2 these could only check the grid, the metrics and the status, because the internal state panel didn't exist yet. Both now also check the panel. They were run with both algorithms, because BFS shows dashes and Dijkstra's shows g, h and f.
+- **T14 numbering** is the same as in iteration 2: "step 7" is step index 7, which the app labels "Step 8".
+- **Other checks run at the same time.** The 36 iteration 2 checks, the 10 dropdown checks and the 8 state panel checks were all run in the real window again, and all passed. The automated suite has 546 tests, all passing.
+
+### 3.6 Evidence
+
+All screenshots are in `screenshots/iteration 3/`.
+
+**T5 and T6: the paper grid with Dijkstra's and with BFS.**
+
+| The grid | T5: Dijkstra's goes round (5 moves, cost 5) | T6: BFS goes through (3 moves, cost 11) |
+|---|---|---|
+| <img src="screenshots/iteration%203/T5_T6_paper_grid.png" width="220"> | <img src="screenshots/iteration%203/T5_dijkstras_paper_grid_path.png" width="220"> | <img src="screenshots/iteration%203/T6_bfs_paper_grid_path.png" width="220"> |
+
+**T9 with Dijkstra's: walled-in start.**
+
+<img src="screenshots/iteration%203/T9_dijkstras_walled_in_start.png" width="300">
+
+**T13 recheck: Step Forward, with the panel.**
+
+| BFS after 15 clicks | Dijkstra's after 15 clicks |
+|---|---|
+| <img src="screenshots/iteration%203/T13_bfs_after_15_clicks.png" width="300"> | <img src="screenshots/iteration%203/T13_dijkstras_after_15_clicks.png" width="300"> |
+
+The screenshots after 5 clicks are also saved: [BFS](screenshots/iteration%203/T13_bfs_after_5_clicks.png) and [Dijkstra's](screenshots/iteration%203/T13_dijkstras_after_5_clicks.png).
+
+**T14 recheck: Step Back, with the panel (Dijkstra's).** The first and last screenshots match pixel for pixel, panel included.
+
+| Step 8 on the way forward | After 10 forward (Step 11) | Step 8 after 3 Step Backs |
+|---|---|---|
+| <img src="screenshots/iteration%203/T14_dijkstras_step7_on_the_way_forward.png" width="220"> | <img src="screenshots/iteration%203/T14_dijkstras_after_10_forward.png" width="220"> | <img src="screenshots/iteration%203/T14_dijkstras_step7_after_3_step_backs.png" width="220"> |
+
+The same three screenshots for BFS: [on the way forward](screenshots/iteration%203/T14_bfs_step7_on_the_way_forward.png), [after 10 forward](screenshots/iteration%203/T14_bfs_after_10_forward.png), [after 3 Step Backs](screenshots/iteration%203/T14_bfs_step7_after_3_step_backs.png). These also match pixel for pixel.
+
+### 3.7 Still to do
+
+- Run T10 once its test plan row is added.
 - ~~Add Dijkstra's to the GUI, so it can be chosen and replayed on screen 2.~~ Done in part 6.
