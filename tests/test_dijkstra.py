@@ -383,6 +383,7 @@ class StalePushQueue(PriorityQueue):
     """Also pushes a dearer copy of every entry, which is out of date at once.
     Keeps every queue it makes, so the tests can look at the raw heap."""
     made = []
+    extra = 10
 
     def __init__(self):
         super().__init__()
@@ -390,7 +391,7 @@ class StalePushQueue(PriorityQueue):
 
     def push(self, node, priority):
         super().push(node, priority)
-        super().push(node, priority + 10)
+        super().push(node, priority + self.extra)
 
 
 def snapshotView(steps):
@@ -495,3 +496,148 @@ def test_snapshot_holds_the_twenty_cheapest_valid_entries(monkeypatch):
         # The dearer copies are never shown, so no node appears twice.
         nodes = [node for node, g, h, f in step.queueSnapshot]
         assert len(nodes) == len(set(nodes))
+
+
+# --- Paper grid: the hand trace from the design ---
+#
+#        0  1  2  3  4        Positions in the hand trace are (row, column),
+#   0    1  1  1  1  #        so (1, 0) is x = 0, y = 1 in the code.
+#   1    S  5  5  E  1
+#   2    1  5  5  1  1
+#   3    1  #  1  1  1
+#   4    1  1  1  1  1
+
+def paperGrid():
+    return makeGrid(5, 5, (0, 1), (3, 1), walls=[(4, 0), (1, 3)],
+                    weights=[(1, 1), (2, 1), (1, 2), (2, 2)])
+
+
+def rowCol(nodes):
+    return [(node.y, node.x) for node in nodes]
+
+
+# Step, expanded:g, pushed:g, queue afterwards (front to back), all as (row, column).
+HAND_TRACE = [
+    (1, ((1, 0), 0), [((0, 0), 1), ((1, 1), 5), ((2, 0), 1)], [((0, 0), 1), ((2, 0), 1), ((1, 1), 5)]),
+    (2, ((0, 0), 1), [((0, 1), 2)], [((2, 0), 1), ((0, 1), 2), ((1, 1), 5)]),
+    (3, ((2, 0), 1), [((2, 1), 6), ((3, 0), 2)], [((0, 1), 2), ((3, 0), 2), ((1, 1), 5), ((2, 1), 6)]),
+    (4, ((0, 1), 2), [((0, 2), 3)], [((3, 0), 2), ((0, 2), 3), ((1, 1), 5), ((2, 1), 6)]),
+    (5, ((3, 0), 2), [((4, 0), 3)], [((0, 2), 3), ((4, 0), 3), ((1, 1), 5), ((2, 1), 6)]),
+    (6, ((0, 2), 3), [((0, 3), 4), ((1, 2), 8)],
+     [((4, 0), 3), ((0, 3), 4), ((1, 1), 5), ((2, 1), 6), ((1, 2), 8)]),
+    (7, ((4, 0), 3), [((4, 1), 4)], [((0, 3), 4), ((4, 1), 4), ((1, 1), 5), ((2, 1), 6), ((1, 2), 8)]),
+    (8, ((0, 3), 4), [((1, 3), 5)], [((4, 1), 4), ((1, 1), 5), ((1, 3), 5), ((2, 1), 6), ((1, 2), 8)]),
+    (9, ((4, 1), 4), [((4, 2), 5)], [((1, 1), 5), ((1, 3), 5), ((4, 2), 5), ((2, 1), 6), ((1, 2), 8)]),
+    (10, ((1, 1), 5), [], [((1, 3), 5), ((4, 2), 5), ((2, 1), 6), ((1, 2), 8)]),
+    (11, ((1, 3), 5), [], [((4, 2), 5), ((2, 1), 6), ((1, 2), 8)]),
+]
+HAND_PATH = [(1, 0), (0, 0), (0, 1), (0, 2), (0, 3), (1, 3)]
+
+
+def traceOf(algorithm, steps):
+    return [(step.stepNumber,
+             (rowCol([step.currentNode])[0], algorithm.cost[step.currentNode]),
+             [(rowCol([node])[0], algorithm.cost[node]) for node in step.newFrontier],
+             [(rowCol([node])[0], g) for node, g, h, f in step.queueSnapshot])
+            for step in steps]
+
+
+def test_paper_grid_gives_the_same_steps_and_queues_as_the_hand_trace():
+    algorithm = Dijkstra()
+    steps, path = algorithm.run(paperGrid())
+    assert traceOf(algorithm, steps) == HAND_TRACE
+    assert [step.queueSize for step in steps] == [len(queue) for *rest, queue in HAND_TRACE]
+
+
+def test_paper_grid_gives_the_same_path_as_the_hand_trace():
+    steps, path = Dijkstra().run(paperGrid())
+    assert rowCol(path) == HAND_PATH
+    assert pathCost(path) == 5
+
+
+def test_paper_grid_tie_is_broken_by_the_order_pushed():
+    # After step 8, (1, 1) and the end (1, 3) both have g = 5. (1, 1) was
+    # pushed first, in step 1, so it is expanded first.
+    steps, path = Dijkstra().run(paperGrid())
+    assert rowCol([steps[9].currentNode, steps[10].currentNode]) == [(1, 1), (1, 3)]
+
+
+def test_t5_path_goes_around_the_weighted_cells():
+    grid = paperGrid()
+    steps, path = Dijkstra().run(grid)
+    assert all(node.cellType != "weighted" for node in path)
+    assert len(path) - 1 == 5
+    assert pathCost(path) == 5
+
+
+def test_t6_bfs_has_fewer_moves_but_a_higher_cost():
+    grid = paperGrid()
+    bfsSteps, bfsPath = BFS().run(grid)
+    dijkstraSteps, dijkstraPath = Dijkstra().run(grid)
+    assert rowCol(bfsPath) == [(1, 0), (1, 1), (1, 2), (1, 3)]
+    assert len(bfsPath) - 1 == 3 < len(dijkstraPath) - 1 == 5
+    assert pathCost(bfsPath) == 11 > pathCost(dijkstraPath) == 5
+
+
+def test_paper_grid_has_no_node_expanded_twice():
+    steps, path = Dijkstra().run(paperGrid())
+    expandedNodes = [step.currentNode for step in steps]
+    assert len(expandedNodes) == len(set(expandedNodes))
+
+
+class SlightlyStalePushQueue(StalePushQueue):
+    """The dearer copy costs only 1 more, so most come out before the end is
+    reached and have to be skipped."""
+    extra = 1
+
+
+def test_paper_grid_with_out_of_date_entries_still_matches_the_hand_trace(monkeypatch):
+    # A copy of every entry, 1 dearer, is pushed on purpose. None of them
+    # should appear in any snapshot or queueSize, and none should be expanded
+    # again, so the trace is unchanged.
+    monkeypatch.setattr("algorithms.PriorityQueue", SlightlyStalePushQueue)
+    algorithm = Dijkstra()
+    steps, path = algorithm.run(paperGrid())
+    assert traceOf(algorithm, steps) == HAND_TRACE
+    assert [step.queueSize for step in steps] == [len(queue) for *rest, queue in HAND_TRACE]
+    assert rowCol(path) == HAND_PATH
+
+
+def test_a_cost_that_improves_leaves_an_out_of_date_entry_that_is_not_shown():
+    # A node found first at cost 9 and then more cheaply at cost 4 has two
+    # entries in the heap. Only the cheaper one is shown and counted.
+    grid = paperGrid()
+    node = grid.getNode(4, 4)
+    other = grid.getNode(3, 4)
+    queue = PriorityQueue()
+    queue.push(node, 9)
+    queue.push(other, 6)
+    queue.push(node, 4)
+    algorithm = makeEntryTester(costs={node: 4, other: 6})
+    algorithm.recordQueueStep(grid.startNode, [], queue)
+    step = algorithm.steps[-1]
+    assert [(entry[0], entry[1]) for entry in step.queueSnapshot] == [(node, 4), (other, 6)]
+    assert step.queueSize == 2
+    assert queue.size() == 3
+
+
+# --- No weights: Dijkstra's costs the same as BFS ---
+
+@pytest.mark.parametrize("seed", range(30))
+def test_without_weights_dijkstra_costs_the_same_as_bfs(seed):
+    rng = random.Random(500 + seed)
+    cells = [(x, y) for x in range(12) for y in range(12)]
+    start, end = rng.sample(cells, 2)
+    others = [c for c in cells if c not in (start, end)]
+    grid = makeGrid(12, 12, start, end, walls=rng.sample(others, 35))
+    bfsSteps, bfsPath = BFS().run(grid)
+    dijkstraSteps, dijkstraPath = Dijkstra().run(grid)
+    assert pathCost(dijkstraPath) == pathCost(bfsPath)
+    assert len(dijkstraPath) == len(bfsPath)
+
+
+def test_without_weights_the_paper_grid_costs_the_same_as_bfs():
+    grid = makeGrid(5, 5, (0, 1), (3, 1), walls=[(4, 0), (1, 3)])
+    bfsSteps, bfsPath = BFS().run(grid)
+    dijkstraSteps, dijkstraPath = Dijkstra().run(grid)
+    assert pathCost(dijkstraPath) == pathCost(bfsPath) == 3

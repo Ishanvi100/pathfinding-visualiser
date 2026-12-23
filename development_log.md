@@ -590,7 +590,8 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
 |---|---|---|---|
 | 2 | `PriorityQueue` class | `algorithms.py`, `tests/test_priority_queue.py` | decc866 |
 | 3 | Dijkstra's algorithm, plus `size()` and `firstEntries()` on `PriorityQueue` for the `Step` record | `algorithms.py`, `tests/test_dijkstra.py` | 597cdc2 |
-| 4 | Queue snapshot for Dijkstra's: out-of-date entries removed, then sorted, then the first 20; `queueSize` counts only valid entries. `firstEntries()` removed, as nothing uses it now | `algorithms.py`, `tests/test_dijkstra.py` | not yet committed |
+| 4 | Queue snapshot for Dijkstra's: out-of-date entries removed, then sorted, then the first 20; `queueSize` counts only valid entries. `firstEntries()` removed, as nothing uses it now | `algorithms.py`, `tests/test_dijkstra.py` | db5e7e6 |
+| 5 | Dijkstra's tested before the GUI: the paper grid against the hand trace, T5 and T6 in the terminal, no weights, no duplicates, no path, out-of-date entries | `tests/test_dijkstra.py`, `tests/terminal_t5_t6.py` | not yet committed |
 
 ### 3.2 How the main parts work
 
@@ -620,6 +621,7 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
 | 2 | Dijkstra's: start next to end | **Failed**: `3 == 2` | (2, 1), above the start, also costs 1 and is found first, so it is expanded before the end. The algorithm was right; the test was wrong. | Test checks the exact nodes expanded | Passes |
 | 2 | Dijkstra's: out-of-date entries really happen | **Failed**: `36 > 36` (no node pushed twice) | With cell weights, out-of-date entries can't happen (below) | Replaced by 3 tests that force out-of-date entries or check they never occur | All 3 pass |
 | 4 | Snapshot: `queueSize` is the valid entries, not the raw heap length | **Failed**: `39 == 109` | The test assumed every dearer copy was still in the heap at the end. Most had already been popped and skipped, after their node was expanded. | Checks that the heap holds at least two entries for each valid one: each valid entry still has its dearer copy behind it | Passes |
+| 5 | Paper grid with out-of-date entries pushed on purpose | **Passed** even with the skip line removed | The dearer copies cost 10 more, so all of them cost at least 10. The end is reached at g = 5, so the run stopped before any copy came out, and the skip line was never needed | A second test queue whose copies cost only 1 more, so they come out before the end and have to be skipped | Fails without the skip line, passes with it |
 
 **No change was made to `algorithms.py` for any of these.** In every case the test was wrong, not the code, so the test was corrected. The original versions of the two part 2 Dijkstra's tests were rerun against the final `algorithms.py`: they still fail the same way (`3 == 2` and `36 > 36`), and the replacement tests pass against that same code.
 
@@ -683,9 +685,33 @@ assert queue.size() == 2 * steps[-1].queueSize + 2 * len(steps) - 1
 assert queue.size() >= 2 * steps[-1].queueSize
 ```
 
+**5. Paper grid with out-of-date entries (`tests/test_dijkstra.py`).** `StalePushQueue` now has an `extra` amount for the dearer copy. The paper grid test uses a subclass with `extra = 1`.
+```python
+# Before: copies cost 10 more, so none came out before the end (g = 5)
+class StalePushQueue(PriorityQueue):
+    def push(self, node, priority):
+        super().push(node, priority)
+        super().push(node, priority + 10)
+
+monkeypatch.setattr("algorithms.PriorityQueue", StalePushQueue)
+
+# After: the paper grid test uses copies that cost only 1 more
+class StalePushQueue(PriorityQueue):
+    extra = 10
+
+    def push(self, node, priority):
+        super().push(node, priority)
+        super().push(node, priority + self.extra)
+
+class SlightlyStalePushQueue(StalePushQueue):
+    extra = 1
+
+monkeypatch.setattr("algorithms.PriorityQueue", SlightlyStalePushQueue)
+```
+
 ### 3.4 Testing
 
-**Automated tests: 458, all passing** (`py -m pytest`), including 11 in `tests/test_priority_queue.py` and 98 in `tests/test_dijkstra.py`.
+**Automated tests: 497, all passing** (`py -m pytest`), including 11 in `tests/test_priority_queue.py` and 137 in `tests/test_dijkstra.py`.
 
 **PriorityQueue (11 tests).** The three asked for in the plan are "lowest priority first", "same priority, order it went in" and "`isEmpty` before and after popping".
 
@@ -703,7 +729,7 @@ assert queue.size() >= 2 * steps[-1].queueSize
 | Decimal priorities | 2.25 before 2.5 before 10.0 | No |
 | Pop from an empty queue | Raises an `IndexError` | No |
 
-**Dijkstra's (98 tests).**
+**Dijkstra's (137 tests).**
 
 | Area | Checks |
 |---|---|
@@ -715,6 +741,8 @@ assert queue.size() >= 2 * steps[-1].queueSize
 | Steps | First step expands the start; last step expands the end with an empty frontier; numbered from 1; `newFrontier` never holds an expanded node or a wall |
 | Snapshot | Entries are `(node, g, 0, g)` in pop order; capped at 20 while `queueSize` is not; the first entry is the node expanded next |
 | Out-of-date entries in the snapshot (part 4) | Expanded nodes removed; entries dearer than the node's current cost removed; an entry equal to the cost kept; sorted with ties in push order, without removing anything from the queue; with a dearer copy of every entry pushed, every snapshot and `queueSize` match a normal run; `queueSize` is smaller than the raw heap; an expanded node is never shown; on a 30×30 weighted grid, the snapshot is sorted, at most 20 entries, and never shows a node twice |
+| Paper grid (part 5) | Same 11 steps, pushes, queues and `queueSize` as the hand trace; same path, costing 5; the tie between (1,1) and the end goes to (1,1); T5 and T6; no node expanded twice; with out-of-date entries pushed on purpose, the trace is unchanged; a node whose cost improves from 9 to 4 is shown and counted once |
+| No weights (part 5) | On 30 random grids with walls but no weights (29 have a path), Dijkstra's path costs the same as BFS's and has the same length; the paper grid without its weights costs 3 with both |
 | No path | Walled-in start gives an empty path and one step; a wall splitting the grid expands each of the 50 reachable cells once |
 | Other | Running twice starts fresh; the grid is not changed; a 100×100 grid with 3,000 weights finishes in under 2 seconds |
 
@@ -731,6 +759,100 @@ assert queue.size() >= 2 * steps[-1].queueSize
 | Snapshot ties in reverse push order | 2 | `valid.sort()` sorts on the whole `(priority, counter, node)` tuple, so the counter breaks ties |
 | `queueSize` uses the raw heap length | 3 | `self.recordStep(current, newFrontier, snapshot, len(valid))` |
 | `h` recorded as `None` | 1 | `(node, g, 0, g)` |
+
+#### Part 5: Dijkstra's tested before the GUI
+
+The paper grid, typed up. Positions are (row, column), so the start (1,0) is `x = 0, y = 1` in the code.
+
+```
+     0  1  2  3  4
+0    1  1  1  1  #
+1    S  5  5  E  1
+2    1  5  5  1  1
+3    1  #  1  1  1
+4    1  1  1  1  1
+```
+
+| Check | How | Result |
+|---|---|---|
+| Paper grid gives the same steps, queue contents and path as the hand trace | `test_paper_grid_gives_the_same_steps_and_queues_as_the_hand_trace` compares all 11 steps (expanded node and g, nodes pushed and their g, the queue afterwards, `queueSize`) with the hand trace typed in as a table. `test_paper_grid_gives_the_same_path_as_the_hand_trace` checks the path | **Pass.** Every step matches, including the tie at step 10: (1,1) and the end both have g = 5, and (1,1) comes first because it was pushed in step 1 |
+| T5: the path goes around the weighted cells | `py tests/terminal_t5_t6.py`, and `test_t5_path_goes_around_the_weighted_cells` | **Pass.** 5 moves, cost 5, no weighted cells on the path |
+| T6: BFS has fewer moves but a higher cost | `py tests/terminal_t5_t6.py`, and `test_t6_bfs_has_fewer_moves_but_a_higher_cost` | **Pass.** BFS: 3 moves, cost 11. Dijkstra's: 5 moves, cost 5 |
+| No weights: Dijkstra's costs the same as BFS | `test_without_weights_dijkstra_costs_the_same_as_bfs` on 30 random grids, and the paper grid with its weights taken out | **Pass.** Same cost and length every time |
+| No duplicates: no node is `currentNode` twice | `test_paper_grid_has_no_node_expanded_twice`, plus the earlier tests on 20 random weighted grids | **Pass** |
+| No path: a walled-in start returns an empty path without crashing | `test_walled_in_start_gives_an_empty_path_and_one_step` (from part 3) | **Pass.** Empty path, one step, `queueSize` 0 |
+| Out-of-date entries are never in a snapshot | See below | **Pass** |
+
+**Out-of-date entries made on purpose.** No grid can make a node's cost improve here. Moving onto a cell always costs that cell's own weight, wherever the move comes from. Nodes are expanded cheapest first, so the first neighbour to find a cell has the lowest cost of any neighbour that will ever find it, and a later one can't offer a cheaper way in. (This was checked on 2,000 random grids in part 3: no node was ever pushed twice.) So the out-of-date entries are made in the tests instead:
+- `test_a_cost_that_improves_leaves_an_out_of_date_entry_that_is_not_shown` builds the queue by hand. A node is pushed at cost 9 and then at cost 4, as if a cheaper way had been found. The heap holds 3 entries, but the snapshot shows the node once, at 4, and `queueSize` is 2.
+- `test_paper_grid_with_out_of_date_entries_still_matches_the_hand_trace` runs the paper grid with a queue that adds a copy of every entry costing 1 more. Every step, queue and path still match the hand trace exactly.
+
+**T5 and T6 output** (`py tests/terminal_t5_t6.py`):
+
+```
+============================================================
+T5: Dijkstra's on the weighted grid goes around the weighted cells
+============================================================
+
+Dijkstra's
+        0  1  2  3  4 
+  0    [1][1][1][1] # 
+  1    [S] 5  5 [E] 1 
+  2     1  5  5  1  1 
+  3     1  #  1  1  1 
+  4     1  1  1  1  1 
+  [ ] = on the path, # = wall, numbers = cost of entering the cell
+  Path: (1,0) -> (0,0) -> (0,1) -> (0,2) -> (0,3) -> (1,3)
+  Moves: 5   Cost: 5   Steps: 11
+
+  Step  Expanded  Pushed                      Queue afterwards (front -> back)
+     1  (1,0):0   (0,0):1, (1,1):5, (2,0):1   (0,0):1, (2,0):1, (1,1):5
+     2  (0,0):1   (0,1):2                     (2,0):1, (0,1):2, (1,1):5
+     3  (2,0):1   (2,1):6, (3,0):2            (0,1):2, (3,0):2, (1,1):5, (2,1):6
+     4  (0,1):2   (0,2):3                     (3,0):2, (0,2):3, (1,1):5, (2,1):6
+     5  (3,0):2   (4,0):3                     (0,2):3, (4,0):3, (1,1):5, (2,1):6
+     6  (0,2):3   (0,3):4, (1,2):8            (4,0):3, (0,3):4, (1,1):5, (2,1):6, (1,2):8
+     7  (4,0):3   (4,1):4                     (0,3):4, (4,1):4, (1,1):5, (2,1):6, (1,2):8
+     8  (0,3):4   (1,3):5                     (4,1):4, (1,1):5, (1,3):5, (2,1):6, (1,2):8
+     9  (4,1):4   (4,2):5                     (1,1):5, (1,3):5, (4,2):5, (2,1):6, (1,2):8
+    10  (1,1):5   none                        (1,3):5, (4,2):5, (2,1):6, (1,2):8
+    11  (1,3):5   none                        (4,2):5, (2,1):6, (1,2):8
+
+  Weighted cells on the path: none
+  T5 PASS
+
+============================================================
+T6: BFS on the same grid has fewer moves but a higher cost
+============================================================
+
+BFS
+        0  1  2  3  4 
+  0     1  1  1  1  # 
+  1    [S][5][5][E] 1 
+  2     1  5  5  1  1 
+  3     1  #  1  1  1 
+  4     1  1  1  1  1 
+  [ ] = on the path, # = wall, numbers = cost of entering the cell
+  Path: (1,0) -> (1,1) -> (1,2) -> (1,3)
+  Moves: 3   Cost: 11   Steps: 10
+
+  BFS:        3 moves, cost 11
+  Dijkstra's: 5 moves, cost 5
+  T6 PASS
+```
+
+**Checking the part 5 tests against broken versions.** Only the part 5 tests were run (39 tests).
+
+| Broken version | Tests that failed |
+|---|---|
+| Every cell costs 1 (weights ignored) | 6 |
+| Ties broken the wrong way round (newest first) | 3 |
+| Snapshot keeps entries dearer than the current cost | 2 |
+| Skip line removed | 1 (after the change in problem 5) |
+| Neighbours found in a different order (right before up) | 2 |
+| BFS uses a stack instead of a queue | 24 |
+
+"Snapshot keeps expanded nodes" isn't caught by the part 5 tests, because on the paper grid an expanded node's dearer copy is also dearer than its cost, so the cost check removes it anyway. It is caught by 2 of the part 4 tests.
 
 ### 3.5 Still to do
 
