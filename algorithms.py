@@ -25,6 +25,16 @@ class PriorityQueue:
     def isEmpty(self):
         return len(self.heap) == 0
 
+    def size(self):
+        # Every entry still in the heap, including out-of-date ones.
+        return len(self.heap)
+
+    def firstEntries(self, limit):
+        # The first "limit" entries as (node, priority), in the order pop() would
+        # return them. Used for the Step record's queueSnapshot. The heap list
+        # itself is only partly sorted, so it can't be read from the front.
+        return [(node, priority) for priority, counter, node in heapq.nsmallest(limit, self.heap)]
+
 
 class Step:
     def __init__(self, stepNumber, currentNode, newFrontier, queueSnapshot, queueSize):
@@ -119,3 +129,56 @@ class BFS(Algorithm):
 
     def queueEntries(self, queue):
         return ((node, None, None, None) for node in queue)
+
+
+class Dijkstra(Algorithm):
+    name = "Dijkstra"
+
+    def run(self, grid):
+        start = grid.startNode
+        end = grid.endNode
+        if start is None or end is None:
+            raise ValueError("Place the start and end before running")
+
+        self.steps = []
+        self.parent = {}
+        self.finalPath = []
+
+        self.cost = {}
+        for column in grid.nodes:
+            for node in column:
+                self.cost[node] = float("inf")
+        self.cost[start] = 0
+        self.parent[start] = None
+        self.expanded = set()
+        priorityQueue = PriorityQueue()
+        priorityQueue.push(start, 0)
+
+        while not priorityQueue.isEmpty():
+            current = priorityQueue.pop()  # lowest cost first
+            if current in self.expanded:
+                # Out-of-date entry: a cheaper copy of this node was already
+                # expanded. Skipping it means no node is expanded twice.
+                continue
+            self.expanded.add(current)
+            if current is end:
+                self.recordStep(current, [], self.queueEntries(priorityQueue), priorityQueue.size())
+                return self.steps, self.reconstructPath(end)
+
+            newFrontier = []
+            for neighbour in grid.getNeighbours(current):
+                if neighbour.cellType == "wall" or neighbour in self.expanded:
+                    continue
+                newCost = self.cost[current] + neighbour.weight
+                if newCost < self.cost[neighbour]:
+                    self.cost[neighbour] = newCost
+                    self.parent[neighbour] = current
+                    priorityQueue.push(neighbour, newCost)
+                    newFrontier.append(neighbour)
+            self.recordStep(current, newFrontier, self.queueEntries(priorityQueue), priorityQueue.size())
+
+        return self.steps, []  # no path found
+
+    def queueEntries(self, priorityQueue):
+        # (node, g, h, f): Dijkstra's has no heuristic, so h is None and f = g.
+        return [(node, g, None, g) for node, g in priorityQueue.firstEntries(MAX_SNAPSHOT)]
