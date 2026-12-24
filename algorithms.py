@@ -196,7 +196,8 @@ class Dijkstra(Algorithm):
         # The heap's list isn't in pop order, and it can still hold out-of-date
         # copies of a node, so it can't be shown as it is.
         # 1. Remove out-of-date entries: the node has already been expanded, or
-        #    the entry's priority is higher than the node's current f.
+        #    the entry's priority is higher than the node's current f = g + h.
+        #    For Dijkstra's h is 0, so this is just the current g.
         valid = []
         for priority, counter, node in priorityQueue.heap:
             if node in self.expanded or priority > self.f(node):

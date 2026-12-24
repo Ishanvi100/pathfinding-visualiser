@@ -31,9 +31,10 @@
   - [4.1 What was built](#41-what-was-built)
   - [4.2 How the main parts work](#42-how-the-main-parts-work)
   - [4.3 Design change: AStar inherits from Dijkstra's](#43-design-change-astar-inherits-from-dijkstras)
-  - [4.4 Testing](#44-testing)
-  - [4.5 Evidence](#45-evidence)
-  - [4.6 Still to do](#46-still-to-do)
+  - [4.4 Problems found and fixed](#44-problems-found-and-fixed)
+  - [4.5 Testing](#45-testing)
+  - [4.6 Evidence](#46-evidence)
+  - [4.7 Still to do](#47-still-to-do)
 
 ---
 
@@ -1125,7 +1126,8 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
 |---|---|---|---|
 | 2 | The heuristic: `manhattanDistance`, and an `AStar` class with `heuristicMap` and `heuristic(node, end)`, which stores each node's h the first time it is worked out | `algorithms.py`, `tests/test_heuristic.py` | 9f27828 |
 | 2 | Evidence for the heuristic: a terminal script for the three checks in the plan, and a screenshot of it | `tests/terminal_heuristic.py`, `screenshots/iteration 4/` | 606362d |
-| 2 | Design change: `AStar` now inherits from `Dijkstra` instead of straight from `Algorithm`. `Dijkstra` has a `heuristic` method that returns 0 and uses f = g + h as the priority; `AStar` only overrides `heuristic` (see 4.3) | `algorithms.py`, `tests/test_heuristic.py` | not yet committed |
+| 2 | Design change: `AStar` now inherits from `Dijkstra` instead of straight from `Algorithm`. `Dijkstra` has a `heuristic` method that returns 0 and uses f = g + h as the priority; `AStar` only overrides `heuristic` (see 4.3) | `algorithms.py`, `tests/test_heuristic.py` | ae2e396 |
+| 4 | Queue snapshot for A*: entries are `(node, g, h, f)` with all three filled in; an entry is out of date if its node has been expanded or its priority is higher than g + h. Already done by the design change, so only a comment changed in the code; the rest is new tests, a terminal script and a screenshot | `algorithms.py`, `tests/test_astar_snapshot.py`, `tests/terminal_astar_snapshot.py`, `screenshots/iteration 4/` | not yet committed |
 
 ### 4.2 How the main parts work
 
@@ -1147,6 +1149,11 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
   - **Out-of-date entries.** An entry is now out of date if its priority is higher than the node's current f, not its current g. For Dijkstra's these are the same thing, because h is 0.
   - **Snapshot entries** are `(node, g, h, f)` with the real h and f, so the internal state panel will show them for A* without any change.
   - `AStar.name` is "A*". It is not in the algorithm dropdown yet.
+- **Queue snapshot for A* (part 4).** Each entry is `(node, g, h, f)`, with all three values filled in: g from `cost`, h from `heuristic`, and f = g + h, which is the entry's priority.
+  - **Out-of-date entries.** An entry is left out if its node has already been expanded, or if its priority is higher than that node's current g + h. The rest are sorted, with ties in push order, and the first 20 are shown. `queueSize` counts the entries left after the out-of-date ones are removed.
+  - **No code change was needed.** The design change in 4.3 had already made `validEntries` compare with `self.f(node)`, which is g + h, and made `recordQueueStep` record the real h and f. Only the comment in `validEntries` was changed, to say "g + h" as the plan does.
+  - **Why this matters more for A* than for Dijkstra's.** With Dijkstra's, a node's cost could never improve after it was first pushed, because every way into a cell costs the same and nodes come out in order of g. So out-of-date entries only appeared in the tests where they were pushed on purpose. A* takes nodes out in order of f, not g, so it can reach a node first by a dearer route and later find a cheaper one. This happened in 47 of 200 random grids that were tried.
+  - **A small example.** On a 5×5 grid with start (1, 3), end (2, 2), a wall at (2, 3) and a weight at (1, 2), node (1, 1) is first found through the weight at step 6, with g = 6, h = 2, f = 8. At step 9 it is found again through (0, 1), with g = 4, f = 6. The heap now holds both entries, but the snapshot shows (1, 1) once, with the new values, and `queueSize` is 5 although the heap holds 6 (see 4.6).
 
 ### 4.3 Design change: AStar inherits from Dijkstra's
 
@@ -1212,15 +1219,58 @@ class AStar(Dijkstra):
 - `validEntries` now checks `priority > self.f(node)` instead of `priority > self.cost[node]`.
 - `recordQueueStep` records `(node, g, h, f)` using the real h, instead of always `(node, g, 0, g)`.
 
-**A problem found while making the change.** At first `self.end` was only set inside `run`. Five of the Dijkstra's tests call `validEntries` directly on a `Dijkstra` that has not been run, and they failed with `AttributeError: 'Dijkstra' object has no attribute 'end'`. `__init__` now sets `self.end = None`, so the attribute always exists. Dijkstra's `heuristic` never uses `end`, so `None` is fine there.
+**A problem found while making the change.** Five Dijkstra's tests failed at first, because `self.end` was only set inside `run` (problem 2 in 4.4).
 
 **Checking nothing broke.** All 137 Dijkstra's tests from iteration 3 passed unchanged after the change, including the hand trace of the paper grid, so Dijkstra's still behaves exactly as before.
 
-**Figure 5 needs updating** (see 4.6): the arrow from `AStar` should go to `Dijkstra` instead of `Algorithm`, and `Dijkstra` should show `heuristic()` (returning 0) and `heuristicMap`. Section 6's sentence should also say that AStar inherits from Dijkstra's.
+**Figure 5 needs updating** (see 4.7): the arrow from `AStar` should go to `Dijkstra` instead of `Algorithm`, and `Dijkstra` should show `heuristic()` (returning 0) and `heuristicMap`. Section 6's sentence should also say that AStar inherits from Dijkstra's.
 
-### 4.4 Testing
+### 4.4 Problems found and fixed
 
-**Automated tests: 628, all passing** (`py -m pytest`), including 82 in `tests/test_heuristic.py`.
+| # | Where | What happened | Why | Change | Result |
+|---|---|---|---|---|---|
+| 1 | Data dictionary (design) | The data type of `heuristicMap` was given as `Dictionary<Node, Float>` | Manhattan distances on the grid are always whole numbers, and unlike `costArray` they never need to be infinity, so a float is never stored | The type should be `Dictionary<Node, Integer>`, so the data dictionary matches what the code stores. A test checks that h is an `int` | The design document still needs changing (see 4.7) |
+| 2 | Design change: 5 Dijkstra's tests on `validEntries` | **Failed**: `AttributeError: 'Dijkstra' object has no attribute 'end'` | `self.end` was only set inside `run`, but these tests fill in `expanded` and `cost` by hand and call `validEntries` on a `Dijkstra` that has never been run. `validEntries` now calls `self.f(node)`, which needs `self.end` | `__init__` sets `self.end = None`, so the attribute always exists. Dijkstra's `heuristic` never uses `end`, so `None` is fine there | All 137 Dijkstra's tests pass |
+| 3 | Part 2 evidence: terminal screenshot | A thin strip of whatever was behind the console appeared down the right-hand edge | `GetWindowRect` includes the invisible border Windows 11 puts round a window for resizing, so the area grabbed was a little bigger than the window | The area is taken from the window's visible frame instead (`DwmGetWindowAttribute` with `DWMWA_EXTENDED_FRAME_BOUNDS`) | Only the console is in the screenshot |
+| 4 | Part 4 evidence: terminal screenshot | The console window was taller than the space above the taskbar and ran off the left edge of the screen, so part of the output was cut off | The window opens wherever Windows places it, and the output needed 38 lines | The window is moved to the top left of the screen before the screenshot | All of the output is in the screenshot |
+| 5 | Part 4 evidence: terminal screenshot | The screenshot showed a different window instead of the console | The screenshot copied that part of the screen, and Windows didn't bring the console in front of the window that was already there | The image was deleted without being used. The console is now captured with `PrintWindow`, which makes the window draw itself into an image, so other windows can't appear in it | The screenshot shows only the console |
+| 6 | Part 4: looking for a small grid with an out-of-date entry | **Error**: `ValueError: Width must be between 5 and 100` | The search tried 4×3 grids, which `Grid` doesn't allow | 5×5 grids were searched instead | The 5×5 grid used in the tests and the screenshot was found |
+
+**Problem 1 is a mistake in the design.** Problem 2 was a real error in the code, caught by the existing tests. Problems 3 to 5 were in how the evidence screenshots were taken, not in the program. Problem 6 was in a search script, not the program; the `Grid` validation from iteration 1 rejected the size as it should.
+
+**2. `self.end` before `run` (`algorithms.py`).**
+```python
+# Before: self.end only existed once run had started
+class Dijkstra(Algorithm):
+    def __init__(self):
+        super().__init__()
+        self.heuristicMap = {}
+
+# After
+class Dijkstra(Algorithm):
+    def __init__(self):
+        super().__init__()
+        self.heuristicMap = {}
+        self.end = None  # set by run
+```
+
+**3 to 5. Taking the terminal screenshots.**
+```python
+# Before: copies the part of the screen where the window should be
+r = wintypes.RECT()
+user32.GetWindowRect(hwnd, ctypes.byref(r))
+ImageGrab.grab((r.left, r.top, r.right, r.bottom))
+
+# After: the window is moved into view and draws itself, then the image is
+# cropped to its visible frame
+user32.SetWindowPos(hwnd, 0, 40, 20, 0, 0, SWP_NOSIZE | SWP_NOZORDER)
+user32.PrintWindow(hwnd, memoryDC, PW_RENDERFULLCONTENT)
+dwmapi.DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, ctypes.byref(frame), ctypes.sizeof(frame))
+```
+
+### 4.5 Testing
+
+**Automated tests: 685, all passing** (`py -m pytest`), including 82 in `tests/test_heuristic.py` and 57 in `tests/test_astar_snapshot.py`.
 
 **The heuristic (15 tests).** The three asked for in the plan are the first three in the table.
 
@@ -1252,7 +1302,7 @@ class AStar(Dijkstra):
 | Dijkstra's snapshot | h is still 0 and f = g |
 | End moved | After running, moving the end and running again, every stored h is the distance to the new end |
 
-**In the terminal.** `py tests/terminal_heuristic.py` runs the three checks from the plan on an 8×6 grid with the end at (2, 2) and prints PASS or FAIL for each. It then prints h for every node, so the pattern can be checked by eye: h goes up by 1 for each step away from the end, in any direction, and walls would make no difference. All three checks pass (see 4.5).
+**In the terminal.** `py tests/terminal_heuristic.py` runs the three checks from the plan on an 8×6 grid with the end at (2, 2) and prints PASS or FAIL for each. It then prints h for every node, so the pattern can be checked by eye: h goes up by 1 for each step away from the end, in any direction, and walls would make no difference. All three checks pass (see 4.6).
 
 **Checking the tests against broken versions.** The tests were run against copies of the heuristic, each with one line broken. Every one was caught.
 
@@ -1276,7 +1326,35 @@ The same was done for the design change, running the whole test suite each time.
 | Snapshot always records h as 0 | 30 |
 | `run` doesn't empty `heuristicMap` | 1 |
 
-### 4.5 Evidence
+**The queue snapshot for A* (57 tests, part 4).** In `tests/test_astar_snapshot.py`.
+
+| Test | Checks |
+|---|---|
+| Entry equal to g + h kept | (5, 5) with g = 3, h = 8 and priority 11 is kept. Comparing with g alone, as Dijkstra's used to, would wrongly remove it |
+| Entry dearer than g + h removed | (5, 5) pushed with f = 15, then with f = 11 after its g drops to 3: only the 11 is kept |
+| Expanded node removed | An entry for an expanded node is left out |
+| Order of f, not g | (0, 0) has the lowest g but f = 19, so it comes last; two entries with f = 6 stay in push order |
+| All three values filled in | On 30 random grids, g, h and f are never `None`, are whole numbers, h is the Manhattan distance and f = g + h |
+| Small grid | On the 5×5 grid above, steps 6 and 9 show exactly the expected entries and `queueSize` 5; (1, 1) is shown once at step 9 with f = 6, while the old f = 8 copy is still in the heap |
+| `queueSize` on random grids | On 60 random grids, at every step `queueSize` equals the number of different nodes still waiting in the heap, and no node is shown twice. The test also checks that it really met out-of-date entries for nodes not yet expanded |
+| Extra dearer copies | With a copy of every entry pushed 10 more, or 1 more, every snapshot, `queueSize` and path match a normal run (10 random grids each) |
+| Capped at 20 | On a 40×40 grid the queue grows past 20, but the snapshot never holds more than 20 |
+
+**In the terminal.** `py tests/terminal_astar_snapshot.py` runs A* on the small grid and prints, for steps 6 and 9, the raw heap with out-of-date entries marked, then the snapshot that is shown, with PASS next to each entry where f = g + h (see 4.6).
+
+The snapshot tests were also run against broken versions of the code. Every one was caught.
+
+| Broken version | Tests failed |
+|---|---|
+| Compares with g instead of g + h | 7 |
+| Out-of-date check removed (only expanded nodes left out) | 31 |
+| Expanded check removed | 1 |
+| Not sorted | 21 |
+| h recorded as `None` | 31 |
+| f recorded as `None` | 31 |
+| `queueSize` is the raw heap length | 22 |
+
+### 4.6 Evidence
 
 All screenshots are in `screenshots/iteration 4/`.
 
@@ -1284,7 +1362,12 @@ All screenshots are in `screenshots/iteration 4/`.
 
 <img src="screenshots/iteration%204/heuristic_terminal_checks.png" width="450">
 
-### 4.6 Still to do
+**The A* queue snapshot in the terminal (part 4).** At step 6, (1, 1) is found through the weight with f = 8. At step 9 it is found more cheaply, with f = 6. The raw heap now holds two entries for (1, 1), and the old one is marked out of date because 8 > g + h = 4 + 2. The snapshot shows (1, 1) only once, with g = 4, h = 2, f = 6, every entry has f = g + h, and `queueSize` is 5 although the heap holds 6.
 
+<img src="screenshots/iteration%204/astar_snapshot_out_of_date_entry.png" width="550">
+
+### 4.7 Still to do
+
+- **Change the data type of `heuristicMap`** in the data dictionary from `Dictionary<Node, Float>` to `Dictionary<Node, Integer>` (problem 1 in 4.4).
 - **Update Figure 5** (the class diagram) in the design: move the inheritance arrow from `AStar` so it goes to `Dijkstra` instead of `Algorithm`, and add `heuristic()` and `heuristicMap` to `Dijkstra`. Change the sentence in section 6 to match (see 4.3).
 - Add A* to the algorithm dropdown.
