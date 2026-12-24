@@ -1127,7 +1127,8 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
 | 2 | The heuristic: `manhattanDistance`, and an `AStar` class with `heuristicMap` and `heuristic(node, end)`, which stores each node's h the first time it is worked out | `algorithms.py`, `tests/test_heuristic.py` | 9f27828 |
 | 2 | Evidence for the heuristic: a terminal script for the three checks in the plan, and a screenshot of it | `tests/terminal_heuristic.py`, `screenshots/iteration 4/` | 606362d |
 | 2 | Design change: `AStar` now inherits from `Dijkstra` instead of straight from `Algorithm`. `Dijkstra` has a `heuristic` method that returns 0 and uses f = g + h as the priority; `AStar` only overrides `heuristic` (see 4.3) | `algorithms.py`, `tests/test_heuristic.py` | ae2e396 |
-| 4 | Queue snapshot for A*: entries are `(node, g, h, f)` with all three filled in; an entry is out of date if its node has been expanded or its priority is higher than g + h. Already done by the design change, so only a comment changed in the code; the rest is new tests, a terminal script and a screenshot | `algorithms.py`, `tests/test_astar_snapshot.py`, `tests/terminal_astar_snapshot.py`, `screenshots/iteration 4/` | not yet committed |
+| 4 | Queue snapshot for A*: entries are `(node, g, h, f)` with all three filled in; an entry is out of date if its node has been expanded or its priority is higher than g + h. Already done by the design change, so only a comment changed in the code; the rest is new tests, a terminal script and a screenshot | `algorithms.py`, `tests/test_astar_snapshot.py`, `tests/terminal_astar_snapshot.py`, `screenshots/iteration 4/` | 437afdf |
+| 5 | A* tested before the GUI: the paper grid against the hand trace, T7 in the terminal, never more nodes expanded than Dijkstra's, f = g at the end node, no path, no duplicates. No code change was needed, only new tests, two terminal scripts and two screenshots | `tests/test_astar.py`, `tests/terminal_astar_paper_grid.py`, `tests/terminal_t7.py`, `screenshots/iteration 4/` | not yet committed |
 
 ### 4.2 How the main parts work
 
@@ -1154,6 +1155,11 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
   - **No code change was needed.** The design change in 4.3 had already made `validEntries` compare with `self.f(node)`, which is g + h, and made `recordQueueStep` record the real h and f. Only the comment in `validEntries` was changed, to say "g + h" as the plan does.
   - **Why this matters more for A* than for Dijkstra's.** With Dijkstra's, a node's cost could never improve after it was first pushed, because every way into a cell costs the same and nodes come out in order of g. So out-of-date entries only appeared in the tests where they were pushed on purpose. A* takes nodes out in order of f, not g, so it can reach a node first by a dearer route and later find a cheaper one. This happened in 47 of 200 random grids that were tried.
   - **A small example.** On a 5×5 grid with start (1, 3), end (2, 2), a wall at (2, 3) and a weight at (1, 2), node (1, 1) is first found through the weight at step 6, with g = 6, h = 2, f = 8. At step 9 it is found again through (0, 1), with g = 4, f = 6. The heap now holds both entries, but the snapshot shows (1, 1) once, with the new values, and `queueSize` is 5 although the heap holds 6 (see 4.6).
+- **Why A* never expands more nodes than Dijkstra's (part 5).** Let C be the cost of the cheapest path.
+  - Dijkstra's takes nodes out in order of g, so it expands every reachable node with g less than C before it reaches the end.
+  - A* only expands a node if its f = g + h is at most C. The Manhattan distance never overestimates, and it is only 0 at the end itself, so every other node A* expands has g less than C.
+  - So every node A* expands is also expanded by Dijkstra's, which is a stronger result than just "fewer or the same". The tests check this, as well as the counts.
+  - When there is no path, both expand every node the start can reach, so they expand the same number.
 
 ### 4.3 Design change: AStar inherits from Dijkstra's
 
@@ -1235,8 +1241,11 @@ class AStar(Dijkstra):
 | 4 | Part 4 evidence: terminal screenshot | The console window was taller than the space above the taskbar and ran off the left edge of the screen, so part of the output was cut off | The window opens wherever Windows places it, and the output needed 38 lines | The window is moved to the top left of the screen before the screenshot | All of the output is in the screenshot |
 | 5 | Part 4 evidence: terminal screenshot | The screenshot showed a different window instead of the console | The screenshot copied that part of the screen, and Windows didn't bring the console in front of the window that was already there | The image was deleted without being used. The console is now captured with `PrintWindow`, which makes the window draw itself into an image, so other windows can't appear in it | The screenshot shows only the console |
 | 6 | Part 4: looking for a small grid with an out-of-date entry | **Error**: `ValueError: Width must be between 5 and 100` | The search tried 4×3 grids, which `Grid` doesn't allow | 5×5 grids were searched instead | The 5×5 grid used in the tests and the screenshot was found |
+| 7 | Part 5: step 4 rejected update test | **Failed**: `KeyError` on a `Node` | The test built a second copy of the paper grid to look up (1, 1), so the node it asked about was not one A* had seen. The algorithm was right; the test was wrong | The test keeps the grid A* ran on and looks (1, 1) up in that | Passes |
+| 8 | Part 5 tests against broken versions | `newCost < cost[neighbour]` changed to `<=` **passed** all of `tests/test_astar.py` | In the step 4 example the new cost is 7 and the old one 5, so `<` and `<=` give the same answer. The difference only shows when a node is reached a second time at exactly the same cost: with `<=` it would be pushed again and shown twice in the queue | A test on an open 6×6 grid, where (1, 1) can be reached from two sides with g = 2, checks that no node is pushed twice and none is shown twice | Fails with `<=`, passes with `<` |
+| 9 | Part 5 terminal scripts | The columns of the paper grid, the grid names in T7 and the T7 table did not line up. In T7, a weighted cell on a path was drawn as a path cell, so grid A looked as if 12 moves should cost 12, not 16 | The headings were spaced by hand, and the path marks are drawn over the cell type | Headings worked out from the column widths; a line added to the T7 key explaining that weighted cells on a path are drawn as path cells | Lined up and explained in the screenshots |
 
-**Problem 1 is a mistake in the design.** Problem 2 was a real error in the code, caught by the existing tests. Problems 3 to 5 were in how the evidence screenshots were taken, not in the program. Problem 6 was in a search script, not the program; the `Grid` validation from iteration 1 rejected the size as it should.
+**Problem 1 is a mistake in the design.** Problem 2 was a real error in the code, caught by the existing tests. Problems 3 to 5 were in how the evidence screenshots were taken, not in the program. Problem 6 was in a search script, not the program; the `Grid` validation from iteration 1 rejected the size as it should. Problems 7 and 8 were in the tests: in 7 the test was wrong, and in 8 a test was missing. Problem 9 was in the layout of the terminal output.
 
 **2. `self.end` before `run` (`algorithms.py`).**
 ```python
@@ -1252,6 +1261,30 @@ class Dijkstra(Algorithm):
         super().__init__()
         self.heuristicMap = {}
         self.end = None  # set by run
+```
+
+**7. Rejected update test (`tests/test_astar.py`).**
+```python
+# Before: paperGrid() makes a new grid, so its (1, 1) is a different Node
+steps, path = astar.run(paperGrid())
+...
+assert astar.cost[paperGrid().getNode(1, 1)] is not None
+
+# After: the same grid A* ran on
+grid = paperGrid()
+steps, path = astar.run(grid)
+...
+assert astar.cost[grid.getNode(1, 1)] == 5
+```
+
+**8. Equal cost is not an improvement (`tests/test_astar.py`).** New test:
+```python
+def test_a_route_that_costs_the_same_is_not_pushed_again(monkeypatch):
+    ...
+    grid = makeGrid(6, 6, (0, 0), (5, 5))
+    ...
+    pushed = [position for position, priority in RecordingQueue.pushes]
+    assert len(pushed) == len(set(pushed))
 ```
 
 **3 to 5. Taking the terminal screenshots.**
@@ -1270,7 +1303,7 @@ dwmapi.DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, ctypes.byref(fra
 
 ### 4.5 Testing
 
-**Automated tests: 685, all passing** (`py -m pytest`), including 82 in `tests/test_heuristic.py` and 57 in `tests/test_astar_snapshot.py`.
+**Automated tests: 839, all passing** (`py -m pytest`), including 82 in `tests/test_heuristic.py`, 57 in `tests/test_astar_snapshot.py` and 154 in `tests/test_astar.py`.
 
 **The heuristic (15 tests).** The three asked for in the plan are the first three in the table.
 
@@ -1354,6 +1387,50 @@ The snapshot tests were also run against broken versions of the code. Every one 
 | f recorded as `None` | 31 |
 | `queueSize` is the raw heap length | 22 |
 
+**A* tested before the GUI (154 tests, part 5).** In `tests/test_astar.py`. All positions are (x, y), the same as the A* hand trace.
+
+| Area | Checks |
+|---|---|
+| Paper grid | Same 7 steps as the hand trace: the node expanded with its g, h and f, the nodes pushed, the queue afterwards with g, h and f, and `queueSize`. Same path, (0,1) → (0,0) → (1,0) → (2,0) → (3,0) → (3,1), costing 5. 7 nodes expanded against 11 for Dijkstra's |
+| Step 3 tie | (1, 1) and (0, 3) both have f = 7; (1, 1) was pushed first, in step 1, so it is ahead of (0, 3) |
+| Step 4 rejected update | Expanding (1, 0) checks (1, 1): 2 + 5 = 7 is not less than 5, so (1, 1) is not in step 4's `newFrontier`, it was only ever pushed once (in step 1, with f = 7), and its cost stays 5 |
+| Equal cost | On an open grid, a node reached a second time at the same cost is not pushed again, and no node is shown twice in the queue (problem 8) |
+| T7 | On the 5 T7 grids (below), A*'s path is valid and costs the same as Dijkstra's. Every grid has walls and weighted cells. On grid E the two routes are different but both cost 14 |
+| Same cost on random grids | On 100 random grids with walls and weights, A* and Dijkstra's both find a path or both don't, and the costs are equal |
+| Fewer or the same | On the paper grid, the 5 T7 grids, 100 random grids and a 30×30 grid, A* never expands more nodes than Dijkstra's, and every node A* expands is also expanded by Dijkstra's. With no path, both expand all 50 reachable cells |
+| At the end node | On 30 random grids, the last step expands the end; in the step before, the end is at the front of the queue with h = 0 and f = g = the path cost. On the paper grid it is shown as (3, 1) 5+0=5 |
+| No path | A walled-in start gives an empty path, one step, an empty frontier and an empty queue, without crashing. A walled-in end gives an empty path after expanding every other reachable cell |
+| No duplicates | No node is `currentNode` twice: on all the grids above, and on 20 random grids with dearer copies of every entry pushed on purpose (10 more and 1 more) |
+| Other | Running twice gives the hand trace both times; running doesn't change the grid |
+
+**T7 test data.** `#` is a wall, `5` a weighted cell, `S` the start and `E` the end.
+
+```
+Grid A      Grid B      Grid C      Grid D      Grid E
+S.5.....    ....#...    S...5...    ..5..5..    S.......
+.5#.5#..    .S5.#.5.    ###.5.#.    S#5##5#.    .555555.
+.5#.5#..    ..5.#.5.    ....5.#.    .#5..5#.    .5....5.
+..#.....    ..5...5.    .####.#.    .#.#5.#.    .5.##.5.
+.5555#..    ..5.#.5E    ......#.    ...#.5.E    .5.#E.5.
+.....#.E    ....#...    .55555.E    .5...5..    ...#....
+```
+
+**In the terminal.**
+- `py tests/terminal_astar_paper_grid.py` prints each step of A* on the paper grid in the same form as the hand trace, with "MATCHES the hand trace" under each step, then the path, its cost and the number of nodes expanded. It ends with PASS.
+- `py tests/terminal_t7.py` runs A* and Dijkstra's on the 5 T7 grids and draws both paths on each grid. A table gives each algorithm's cost, moves and nodes expanded, and whether the routes are the same. Every grid passes, and it ends with "T7 PASS" (see 4.6).
+
+The part 5 tests were also run against broken versions of the code. Every one was caught, the second only after the test for problem 8 was added.
+
+| Broken version | Tests failed |
+|---|---|
+| Ties go to the newest entry instead of the oldest | 3 |
+| `newCost <= cost[neighbour]` instead of `<` | 0 at first, 1 after problem 8 was fixed |
+| Heuristic doubled, so it can overestimate | 17 |
+| Out-of-date entries not skipped | 3 |
+| Doesn't stop when the end is expanded | 10 |
+| h always 0, so A* is the same as Dijkstra's | 7 |
+| Weights ignored (every move costs 1) | 42 |
+
 ### 4.6 Evidence
 
 All screenshots are in `screenshots/iteration 4/`.
@@ -1365,6 +1442,14 @@ All screenshots are in `screenshots/iteration 4/`.
 **The A* queue snapshot in the terminal (part 4).** At step 6, (1, 1) is found through the weight with f = 8. At step 9 it is found more cheaply, with f = 6. The raw heap now holds two entries for (1, 1), and the old one is marked out of date because 8 > g + h = 4 + 2. The snapshot shows (1, 1) only once, with g = 4, h = 2, f = 6, every entry has f = g + h, and `queueSize` is 5 although the heap holds 6.
 
 <img src="screenshots/iteration%204/astar_snapshot_out_of_date_entry.png" width="550">
+
+**A* on the paper grid against the hand trace (part 5).** Every step matches the hand trace: the node expanded, the nodes pushed and the queue afterwards, with g, h and f. The path costs 5, and A* expands 7 nodes against 11 for Dijkstra's.
+
+<img src="screenshots/iteration%204/astar_paper_grid_hand_trace.png" width="550">
+
+**T7: A* costs the same as Dijkstra's (part 5).** On all 5 grids with walls and weights the two costs are equal, and A* expands fewer nodes each time. On grid E the routes differ (`a` and `d`) but both cost 14.
+
+<img src="screenshots/iteration%204/T7_astar_and_dijkstras_same_cost.png" width="650">
 
 ### 4.7 Still to do
 
