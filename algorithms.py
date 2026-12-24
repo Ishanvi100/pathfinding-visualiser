@@ -195,3 +195,23 @@ class Dijkstra(Algorithm):
         snapshot = [(node, g, 0, g) for g, counter, node in valid[:MAX_SNAPSHOT]]
         # queueSize counts only the valid entries, not the raw heap length.
         self.recordStep(current, newFrontier, snapshot, len(valid))
+
+
+def manhattanDistance(a, b):
+    # Number of up, down, left and right moves between two cells, ignoring walls.
+    return abs(a.x - b.x) + abs(a.y - b.y)
+
+
+class AStar(Algorithm):
+    name = "A*"
+
+    def __init__(self):
+        super().__init__()
+        # h for each node worked out so far, so each one is only calculated once.
+        # The values only hold for one end node, so run must empty it at the start.
+        self.heuristicMap = {}
+
+    def heuristic(self, node, end):
+        if node not in self.heuristicMap:
+            self.heuristicMap[node] = manhattanDistance(node, end)
+        return self.heuristicMap[node]

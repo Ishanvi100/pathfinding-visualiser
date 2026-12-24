@@ -27,6 +27,10 @@
   - [3.5 Wrap-up tests](#35-wrap-up-tests)
   - [3.6 Evidence](#36-evidence)
   - [3.7 Still to do](#37-still-to-do)
+- [Iteration 4: A* (in progress)](#iteration-4-a-in-progress) (from Thursday 24 December 2026)
+  - [4.1 What was built](#41-what-was-built)
+  - [4.2 How the main parts work](#42-how-the-main-parts-work)
+  - [4.3 Testing](#43-testing)
 
 ---
 
@@ -597,7 +601,7 @@ The other stage screenshots (last step, after Stop, T9 and the editing screen) a
 | 6 | Algorithm dropdown on screen 1 (BFS and Dijkstra's); Run uses whichever is selected | `visualiser.py`, `controller.py`, `algorithms.py`, `tests/test_algorithm_menu.py` | bdc1799 |
 | 7 | Internal state panel on screen 2: a `ttk.Treeview` with columns Node, g, h, f, a dash for `None`, and "and N more" when the queue has more than 20 entries | `visualiser.py`, `tests/test_state_panel.py` | ed0c704 |
 | 8 | State panel checked on every step change, including Step Back, and for BFS's queue order. No code change was needed, only new tests | `tests/test_state_panel.py` | c9687d2 |
-| 9 | Wrap-up: T5, T6 and T9 (with Dijkstra's) run in the real window; T13 and T14 rechecked with the panel | `screenshots/iteration 3/`, `development_log.md` | not yet committed |
+| 9 | Wrap-up: T5, T6 and T9 (with Dijkstra's) run in the real window; T13 and T14 rechecked with the panel | `screenshots/iteration 3/`, `development_log.md` | 334392d |
 
 ### 3.2 How the main parts work
 
@@ -1106,3 +1110,59 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
 
 - Run T10 once its test plan row is added.
 - ~~Add Dijkstra's to the GUI, so it can be chosen and replayed on screen 2.~~ Done in part 6.
+
+## Iteration 4: A* (in progress)
+
+**Started:** Thursday 24 December 2026
+**Aim:** Add A*, which uses a heuristic to guess how far each node is from the end, starting with the heuristic itself.
+
+### 4.1 What was built
+
+| # | Part | Files | Commit |
+|---|---|---|---|
+| 2 | The heuristic: `manhattanDistance`, and an `AStar` class with `heuristicMap` and `heuristic(node, end)`, which stores each node's h the first time it is worked out | `algorithms.py`, `tests/test_heuristic.py` | not yet committed |
+
+### 4.2 How the main parts work
+
+- **The heuristic (part 2).** `manhattanDistance(a, b)` returns `|x₁ − x₂| + |y₁ − y₂|`: the number of up, down, left and right moves between two cells if there were no walls.
+  - **Why Manhattan distance.** The grid only allows moves up, down, left and right, and every move costs at least 1. So the real cost from a node to the end can never be less than this, which means A* will still find the cheapest path.
+  - **Whole numbers.** The positions are whole numbers, so h is always a whole number, and unlike `costArray` it is never infinity.
+- **The cache.** `AStar` is a subclass of `Algorithm` with a `heuristicMap` dictionary from each node to its h value, as in the data dictionary.
+  - `heuristic(node, end)` first checks whether the node is already in `heuristicMap`. If it is, the stored value is returned. If not, the Manhattan distance is worked out, stored and then returned.
+  ```python
+  def heuristic(self, node, end):
+      if node not in self.heuristicMap:
+          self.heuristicMap[node] = manhattanDistance(node, end)
+      return self.heuristicMap[node]
+  ```
+  - **Why it must be emptied each run.** The stored values only hold for one end node. If the end is moved between runs, the old values would be wrong. `heuristicMap` starts empty for every new `AStar`, and `run` (part 3) will empty it at the start, like the other dictionaries.
+  - `AStar.name` is "A*". It is not in the algorithm dropdown yet, because `run` has not been written.
+
+### 4.3 Testing
+
+**Automated tests: 561, all passing** (`py -m pytest`), including 15 in `tests/test_heuristic.py`.
+
+**The heuristic (15 tests).** The three asked for in the plan are the first three in the table.
+
+| Test | Checks |
+|---|---|
+| h of the end node | `heuristic(end, end)` is 0 |
+| 3 across and 2 down | A node at (5, 4) with the end at (2, 2) has h = 5 |
+| Same node twice | After the first call the node is in `heuristicMap` with the value 5; the second call gives the same value, and the distance was only worked out once. This is checked by swapping `manhattanDistance` for a version that counts its calls |
+| Every direction | With the end at (5, 5), the four nodes 3 across and 2 down or up, on either side, all have h = 5 |
+| Order of the nodes | `manhattanDistance(a, b)` equals `manhattanDistance(b, a)` |
+| Walls ignored | A full wall between two cells doesn't change the distance (9) |
+| Whole number | h from (0, 0) to (9, 9) is 18, stored as an `int` |
+| Stored value returned | A value already in `heuristicMap` is returned as it is |
+| Whole grid | Asking for every node of a 10×10 grid three times gives the right h each time, with only 100 calculations |
+| Starts empty | A new `AStar` has an empty `heuristicMap`, and each `AStar` has its own |
+| Basics | `AStar` is a subclass of `Algorithm` named "A*" |
+
+**Checking the tests against broken versions.** The tests were run against copies of the heuristic, each with one line broken. Every one was caught.
+
+| Broken version | Tests failed |
+|---|---|
+| `abs()` removed: `(a.x - b.x) + (a.y - b.y)` | 7 |
+| Only the x difference counted | 9 |
+| No cache: works out the distance every time | 3 |
+| Cache filled but the distance still worked out every time | 3 |
