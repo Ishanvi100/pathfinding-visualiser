@@ -2,7 +2,7 @@ from tkinter import ttk
 
 import pytest
 
-from algorithms import BFS, Dijkstra
+from algorithms import BFS, AStar, Dijkstra
 from controller import ALGORITHMS, EDITING_SCREEN, VISUALISATION_SCREEN, Controller
 from grid import Grid
 from visualiser import Visualiser
@@ -55,10 +55,10 @@ def test_dropdown_is_a_read_only_combobox_on_the_editing_screen(app):
     assert menu.winfo_manager() == "pack"
 
 
-def test_dropdown_offers_bfs_and_dijkstras_in_that_order(app):
+def test_dropdown_offers_bfs_dijkstras_and_a_star_in_that_order(app):
     _, visualiser, _ = app
-    assert list(visualiser.algorithmMenu.cget("values")) == ["BFS", "Dijkstra's"]
-    assert list(ALGORITHMS.values()) == [BFS, Dijkstra]
+    assert list(visualiser.algorithmMenu.cget("values")) == ["BFS", "Dijkstra's", "A*"]
+    assert list(ALGORITHMS.values()) == [BFS, Dijkstra, AStar]
 
 
 def test_bfs_is_selected_at_the_start(app):

@@ -232,7 +232,7 @@ def test_end_step_with_an_empty_queue_shows_no_rows(app):
     assert more(visualiser) == ""
 
 
-@pytest.mark.parametrize("algorithmName", ["BFS", "Dijkstra's"])
+@pytest.mark.parametrize("algorithmName", ["BFS", "Dijkstra's", "A*"])
 def test_big_queue_shows_twenty_rows_and_and_n_more(app, algorithmName):
     grid, visualiser, controller = app
     visualiser.widthEntry.delete(0, "end")
@@ -270,7 +270,7 @@ def panelMatchesStep(visualiser):
     return visualiser.stateRows() == expectedRows(step) and more(visualiser) == moreText(step)
 
 
-@pytest.mark.parametrize("algorithmName", ["BFS", "Dijkstra's"])
+@pytest.mark.parametrize("algorithmName", ["BFS", "Dijkstra's", "A*"])
 def test_panel_follows_every_way_the_step_changes(app, algorithmName):
     grid, visualiser, controller = app
     grid.setStart(2, 2)
@@ -306,7 +306,7 @@ def test_panel_follows_every_way_the_step_changes(app, algorithmName):
     assert visualiser.stateRows() == [] and more(visualiser) == ""
 
 
-@pytest.mark.parametrize("algorithmName", ["BFS", "Dijkstra's"])
+@pytest.mark.parametrize("algorithmName", ["BFS", "Dijkstra's", "A*"])
 def test_stepping_back_from_the_end_to_the_start_shows_each_steps_queue(app, algorithmName):
     grid, visualiser, controller = app
     grid.setStart(0, 0)

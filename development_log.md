@@ -1128,7 +1128,8 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
 | 2 | Evidence for the heuristic: a terminal script for the three checks in the plan, and a screenshot of it | `tests/terminal_heuristic.py`, `screenshots/iteration 4/` | 606362d |
 | 2 | Design change: `AStar` now inherits from `Dijkstra` instead of straight from `Algorithm`. `Dijkstra` has a `heuristic` method that returns 0 and uses f = g + h as the priority; `AStar` only overrides `heuristic` (see 4.3) | `algorithms.py`, `tests/test_heuristic.py` | ae2e396 |
 | 4 | Queue snapshot for A*: entries are `(node, g, h, f)` with all three filled in; an entry is out of date if its node has been expanded or its priority is higher than g + h. Already done by the design change, so only a comment changed in the code; the rest is new tests, a terminal script and a screenshot | `algorithms.py`, `tests/test_astar_snapshot.py`, `tests/terminal_astar_snapshot.py`, `screenshots/iteration 4/` | 437afdf |
-| 5 | A* tested before the GUI: the paper grid against the hand trace, T7 in the terminal, never more nodes expanded than Dijkstra's, f = g at the end node, no path, no duplicates. No code change was needed, only new tests, two terminal scripts and two screenshots | `tests/test_astar.py`, `tests/terminal_astar_paper_grid.py`, `tests/terminal_t7.py`, `screenshots/iteration 4/` | not yet committed |
+| 5 | A* tested before the GUI: the paper grid against the hand trace, T7 in the terminal, never more nodes expanded than Dijkstra's, f = g at the end node, no path, no duplicates. No code change was needed, only new tests, two terminal scripts and two screenshots | `tests/test_astar.py`, `tests/terminal_astar_paper_grid.py`, `tests/terminal_t7.py`, `screenshots/iteration 4/` | f7552dc |
+| 6 | GUI: A* added to the algorithm dropdown, so the panel's h and f columns fill in by themselves; a key above the panel's table explains g, h and f | `controller.py`, `visualiser.py`, `tests/test_astar_gui.py`, `tests/test_algorithm_menu.py`, `tests/test_state_panel.py`, `screenshots/iteration 4/` | not yet committed |
 
 ### 4.2 How the main parts work
 
@@ -1160,6 +1161,17 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
   - A* only expands a node if its f = g + h is at most C. The Manhattan distance never overestimates, and it is only 0 at the end itself, so every other node A* expands has g less than C.
   - So every node A* expands is also expanded by Dijkstra's, which is a stronger result than just "fewer or the same". The tests check this, as well as the counts.
   - When there is no path, both expand every node the start can reach, so they expand the same number.
+- **A* in the GUI (part 6).**
+  - **Dropdown.** `controller.py` now has `ALGORITHMS = {BFS.name: BFS, Dijkstra.name: Dijkstra, AStar.name: AStar}`. That one line puts "A*" in the dropdown, after BFS and Dijkstra's, and makes Run create an `AStar` when it is selected. Nothing in `visualiser.py` had to change for this, as planned in iteration 3.
+  - **h and f.** The panel's h and f columns already existed from iteration 3, and A*'s snapshot already records the real h and f (part 4), so they fill in by themselves. For example, step 1 of the paper grid shows (0, 0) 1 4 5, (0, 2) 1 4 5 and (1, 1) 5 2 7.
+  - **Key.** A label inside the panel, between "Queue (next out at the top)" and the table, explains the column headings:
+    ```
+    g = cost so far
+    h = estimate to end
+    f = g + h
+    ```
+    The words come from `STATE_KEY` in `visualiser.py`. This is for users such as Arabella who may not know the terms, and supports NFR1 (usable without instructions). It is shown for every algorithm, because the headings are the same for all three.
+  - **Why three lines, not one.** On one line ("g = cost so far · h = estimate to end · f = g + h") the key is wider than the four columns of the table, so it would have made the whole panel wider and taken space from the grid. Each line on its own is narrower than the table, at normal and at double screen scaling.
 
 ### 4.3 Design change: AStar inherits from Dijkstra's
 
@@ -1244,8 +1256,10 @@ class AStar(Dijkstra):
 | 7 | Part 5: step 4 rejected update test | **Failed**: `KeyError` on a `Node` | The test built a second copy of the paper grid to look up (1, 1), so the node it asked about was not one A* had seen. The algorithm was right; the test was wrong | The test keeps the grid A* ran on and looks (1, 1) up in that | Passes |
 | 8 | Part 5 tests against broken versions | `newCost < cost[neighbour]` changed to `<=` **passed** all of `tests/test_astar.py` | In the step 4 example the new cost is 7 and the old one 5, so `<` and `<=` give the same answer. The difference only shows when a node is reached a second time at exactly the same cost: with `<=` it would be pushed again and shown twice in the queue | A test on an open 6×6 grid, where (1, 1) can be reached from two sides with g = 2, checks that no node is pushed twice and none is shown twice | Fails with `<=`, passes with `<` |
 | 9 | Part 5 terminal scripts | The columns of the paper grid, the grid names in T7 and the T7 table did not line up. In T7, a weighted cell on a path was drawn as a path cell, so grid A looked as if 12 moves should cost 12, not 16 | The headings were spaced by hand, and the path marks are drawn over the cell type | Headings worked out from the column widths; a line added to the T7 key explaining that weighted cells on a path are drawn as path cells | Lined up and explained in the screenshots |
+| 10 | Part 6: three new GUI tests | **Failed**: `AttributeError: 'Visualiser' object has no attribute 'finalPath'` (twice) and `'Controller' object has no attribute 'screen'` | The tests were written using the wrong attribute names. The path shown on screen 2 is `visualiser.path` (`finalPath` belongs to the algorithm), and the screen number is `controller.currentScreen` | The tests use `visualiser.path` and `controller.currentScreen`. The algorithm was right; the tests were wrong | All 17 pass |
+| 11 | Part 6 evidence: dropdown screenshot | A strip of whatever was behind the app showed along the bottom of the screenshot | The area grabbed was made taller in case the open list hung below the window, but the list fits inside the window | The screenshot was cropped to the bottom of the window, and the uncropped one deleted | Only the app is in the screenshot |
 
-**Problem 1 is a mistake in the design.** Problem 2 was a real error in the code, caught by the existing tests. Problems 3 to 5 were in how the evidence screenshots were taken, not in the program. Problem 6 was in a search script, not the program; the `Grid` validation from iteration 1 rejected the size as it should. Problems 7 and 8 were in the tests: in 7 the test was wrong, and in 8 a test was missing. Problem 9 was in the layout of the terminal output.
+**Problem 1 is a mistake in the design.** Problem 2 was a real error in the code, caught by the existing tests. Problems 3 to 5 were in how the evidence screenshots were taken, not in the program. Problem 6 was in a search script, not the program; the `Grid` validation from iteration 1 rejected the size as it should. Problems 7 and 8 were in the tests: in 7 the test was wrong, and in 8 a test was missing. Problem 9 was in the layout of the terminal output. Problem 10 was in the tests, and 11 in taking a screenshot.
 
 **2. `self.end` before `run` (`algorithms.py`).**
 ```python
@@ -1303,7 +1317,7 @@ dwmapi.DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, ctypes.byref(fra
 
 ### 4.5 Testing
 
-**Automated tests: 839, all passing** (`py -m pytest`), including 82 in `tests/test_heuristic.py`, 57 in `tests/test_astar_snapshot.py` and 154 in `tests/test_astar.py`.
+**Automated tests: 859, all passing** (`py -m pytest`), including 82 in `tests/test_heuristic.py`, 57 in `tests/test_astar_snapshot.py`, 154 in `tests/test_astar.py` and 17 in `tests/test_astar_gui.py`.
 
 **The heuristic (15 tests).** The three asked for in the plan are the first three in the table.
 
@@ -1431,6 +1445,44 @@ The part 5 tests were also run against broken versions of the code. Every one wa
 | h always 0, so A* is the same as Dijkstra's | 7 |
 | Weights ignored (every move costs 1) | 42 |
 
+**A* in the GUI (part 6).** 17 new tests in `tests/test_astar_gui.py`, and 3 existing tests in `tests/test_state_panel.py` now also run with A*.
+
+| Test | Checks |
+|---|---|
+| Dropdown | Offers BFS, Dijkstra's and A*, in that order, and is wide enough for every name. This replaces the iteration 3 test that expected only BFS and Dijkstra's |
+| Run uses A* | Choosing A* and pressing Run gives the same steps and path as `AStar().run`, and the metrics say "Algorithm: A*" |
+| Against Dijkstra's | On the dropdown test grid, A* costs 11, the same as Dijkstra's, and takes fewer steps |
+| Stop | A* stays selected after Stop |
+| Paper grid in the panel | At every one of the 7 steps, the panel's rows match the A* hand trace, with g, h and f filled in. Step 1 shows (0, 0) 1 4 5, (0, 2) 1 4 5, (1, 1) 5 2 7 |
+| Step Back | After 5 Step Forwards and 2 Step Backs, the panel shows step 4's queue again |
+| f = g + h | On every row of every step of a run, f equals g + h |
+| Key | Reads "g = cost so far", "h = estimate to end", "f = g + h", left-aligned, inside the panel just above the table |
+| Key width | Each line is narrower than the table, at normal and double scaling, so the key doesn't widen the panel |
+| Key shown | Shown on screen 2 for BFS, Dijkstra's and A*; hidden with the panel on screen 1 |
+| Existing panel tests with A* | The big-queue test (20 rows and "and N more"), the test that the panel follows every way the step changes, and the step-back-to-the-start test |
+
+**Checking the tests against broken versions.** Every one was caught by the whole test suite.
+
+| Broken version | Tests failed |
+|---|---|
+| A* left out of `ALGORITHMS` | 13 |
+| "A*" in the dropdown runs Dijkstra's | 6 |
+| Key not packed | 4 |
+| Key on one line | 4 |
+| Key centred | 1 |
+| Key below the table | 1 |
+
+**In the real window (16 checks, all passing).** Using real mouse clicks on the dropdown, Run, Step Forward, Step Back and Stop, on the paper grid drawn by clicking the canvas:
+- The open dropdown lists BFS, Dijkstra's and A*, and clicking A* selects it.
+- Run goes to screen 2 with "Algorithm: A*" in the metrics.
+- The key is shown above the table, reads g, h and f correctly, and is no wider than the table.
+- Step 1, step 3 (after two Step Forward clicks) and step 7 match the hand trace in the panel. At step 3, (1, 1) is above (0, 3), both with f = 7.
+- The path is (0,1) → (0,0) → (1,0) → (2,0) → (3,0) → (3,1), costing 5.
+- Step Back shows step 6 again.
+- Stop goes back to screen 1 with A* still selected, and the panel and key are hidden.
+
+The iteration 2 checks (36), the dropdown checks (10), the state panel checks (8) and the iteration 3 wrap-up (7) were all run again and still pass.
+
 ### 4.6 Evidence
 
 All screenshots are in `screenshots/iteration 4/`.
@@ -1451,8 +1503,18 @@ All screenshots are in `screenshots/iteration 4/`.
 
 <img src="screenshots/iteration%204/T7_astar_and_dijkstras_same_cost.png" width="650">
 
+**A* in the dropdown (part 6).** The open list now has A* after BFS and Dijkstra's.
+
+<img src="screenshots/iteration%204/dropdown_open_with_a_star.png" width="550">
+
+**A* on the paper grid, with the key (part 6).** On the left, step 3: the key above the table explains g, h and f, and the h and f columns are filled in. The rows match the hand trace's queue after step 3, including the tie: (1, 1) and (0, 3) both have f = 7, and (1, 1) is above because it was pushed first. On the right, the finished run: the path (yellow) goes along the top, matching the hand trace, after 7 steps.
+
+| Step 3 of 7 | Finished (step 7 of 7) |
+|---|---|
+| <img src="screenshots/iteration%204/astar_paper_grid_step3_panel_with_key.png" width="400"> | <img src="screenshots/iteration%204/astar_paper_grid_finished.png" width="400"> |
+
 ### 4.7 Still to do
 
 - **Change the data type of `heuristicMap`** in the data dictionary from `Dictionary<Node, Float>` to `Dictionary<Node, Integer>` (problem 1 in 4.4).
 - **Update Figure 5** (the class diagram) in the design: move the inheritance arrow from `AStar` so it goes to `Dijkstra` instead of `Algorithm`, and add `heuristic()` and `heuristicMap` to `Dijkstra`. Change the sentence in section 6 to match (see 4.3).
-- Add A* to the algorithm dropdown.
+- ~~Add A* to the algorithm dropdown.~~ Done in part 6.

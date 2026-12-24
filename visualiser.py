@@ -49,6 +49,9 @@ STATE_COLUMNS = [("node", "Node", "(100, 100)"), ("g", "g", "00000"), ("h", "h",
 STATE_STYLE = "State.Treeview"
 STATE_ROWS = 20  # the snapshot holds at most 20 entries
 NO_VALUE = "–"   # shown wherever a value is None (BFS has no g, h or f)
+# What the column headings mean, so the table can be read without instructions.
+# One line each, so the key is no wider than the table.
+STATE_KEY = ["g = cost so far", "h = estimate to end", "f = g + h"]
 
 UNTOUCHED = "untouched"
 FRONTIER = "frontier"
@@ -229,6 +232,8 @@ class Visualiser:
         self.statePanel = panel
 
         tk.Label(panel, text="Queue (next out at the top)", anchor="w").pack(fill="x", padx=5)
+        self.stateKeyLabel = tk.Label(panel, text="\n".join(STATE_KEY), anchor="w", justify="left")
+        self.stateKeyLabel.pack(fill="x", padx=5, pady=(2, 2))
         # The default row height is fixed in pixels, which clips the text on a
         # high-DPI screen, so it is set from the height of the font instead.
         font = tkfont.nametofont("TkDefaultFont")

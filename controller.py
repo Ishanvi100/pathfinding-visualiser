@@ -1,10 +1,10 @@
-from algorithms import BFS, Dijkstra
+from algorithms import BFS, AStar, Dijkstra
 from grid import Grid
 
 MODES = ["wall", "weight", "start", "end"]
 
 # The algorithms offered in the dropdown, by the name shown, in menu order.
-ALGORITHMS = {BFS.name: BFS, Dijkstra.name: Dijkstra}
+ALGORITHMS = {BFS.name: BFS, Dijkstra.name: Dijkstra, AStar.name: AStar}
 
 EDITING_SCREEN = 1
 VISUALISATION_SCREEN = 2
