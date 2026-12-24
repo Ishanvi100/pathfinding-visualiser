@@ -31,6 +31,7 @@
   - [4.1 What was built](#41-what-was-built)
   - [4.2 How the main parts work](#42-how-the-main-parts-work)
   - [4.3 Testing](#43-testing)
+  - [4.4 Evidence](#44-evidence)
 
 ---
 
@@ -1120,7 +1121,8 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
 
 | # | Part | Files | Commit |
 |---|---|---|---|
-| 2 | The heuristic: `manhattanDistance`, and an `AStar` class with `heuristicMap` and `heuristic(node, end)`, which stores each node's h the first time it is worked out | `algorithms.py`, `tests/test_heuristic.py` | not yet committed |
+| 2 | The heuristic: `manhattanDistance`, and an `AStar` class with `heuristicMap` and `heuristic(node, end)`, which stores each node's h the first time it is worked out | `algorithms.py`, `tests/test_heuristic.py` | 9f27828 |
+| 2 | Evidence for the heuristic: a terminal script for the three checks in the plan, and a screenshot of it | `tests/terminal_heuristic.py`, `screenshots/iteration 4/` | not yet committed |
 
 ### 4.2 How the main parts work
 
@@ -1158,6 +1160,8 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
 | Starts empty | A new `AStar` has an empty `heuristicMap`, and each `AStar` has its own |
 | Basics | `AStar` is a subclass of `Algorithm` named "A*" |
 
+**In the terminal.** `py tests/terminal_heuristic.py` runs the three checks from the plan on an 8×6 grid with the end at (2, 2) and prints PASS or FAIL for each. It then prints h for every node, so the pattern can be checked by eye: h goes up by 1 for each step away from the end, in any direction, and walls would make no difference. All three checks pass (see 4.4).
+
 **Checking the tests against broken versions.** The tests were run against copies of the heuristic, each with one line broken. Every one was caught.
 
 | Broken version | Tests failed |
@@ -1166,3 +1170,11 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
 | Only the x difference counted | 9 |
 | No cache: works out the distance every time | 3 |
 | Cache filled but the distance still worked out every time | 3 |
+
+### 4.4 Evidence
+
+All screenshots are in `screenshots/iteration 4/`.
+
+**The heuristic in the terminal.** The three checks from the plan all pass. Check 3 shows the node was in `heuristicMap` after the first call, and the distance was only worked out once. The table under them shows h for every node on the grid, with the end marked E and the node from check 2 in brackets.
+
+<img src="screenshots/iteration%204/heuristic_terminal_checks.png" width="450">
