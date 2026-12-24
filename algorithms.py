@@ -129,6 +129,22 @@ class BFS(Algorithm):
 class Dijkstra(Algorithm):
     name = "Dijkstra's"
 
+    def __init__(self):
+        super().__init__()
+        # h for each node worked out so far. Dijkstra's itself never fills it,
+        # but AStar's heuristic does. The values only hold for one end node, so
+        # run empties it at the start, like the other dictionaries.
+        self.heuristicMap = {}
+        self.end = None  # set by run
+
+    def heuristic(self, node, end):
+        # Dijkstra's has no estimate of the cost still to go, so h is always 0
+        # and the priority f = g + h is just g. AStar overrides only this method.
+        return 0
+
+    def f(self, node):
+        return self.cost[node] + self.heuristic(node, self.end)
+
     def run(self, grid):
         start = grid.startNode
         end = grid.endNode
@@ -146,11 +162,13 @@ class Dijkstra(Algorithm):
         self.cost[start] = 0
         self.parent[start] = None
         self.expanded = set()
+        self.end = end
+        self.heuristicMap = {}
         priorityQueue = PriorityQueue()
-        priorityQueue.push(start, 0)
+        priorityQueue.push(start, self.f(start))
 
         while not priorityQueue.isEmpty():
-            current = priorityQueue.pop()  # lowest cost first
+            current = priorityQueue.pop()  # lowest f first
             if current in self.expanded:
                 # Out-of-date entry: a cheaper copy of this node was already
                 # expanded. Skipping it means no node is expanded twice.
@@ -168,7 +186,7 @@ class Dijkstra(Algorithm):
                 if newCost < self.cost[neighbour]:
                     self.cost[neighbour] = newCost
                     self.parent[neighbour] = current
-                    priorityQueue.push(neighbour, newCost)
+                    priorityQueue.push(neighbour, self.f(neighbour))
                     newFrontier.append(neighbour)
             self.recordQueueStep(current, newFrontier, priorityQueue)
 
@@ -178,10 +196,10 @@ class Dijkstra(Algorithm):
         # The heap's list isn't in pop order, and it can still hold out-of-date
         # copies of a node, so it can't be shown as it is.
         # 1. Remove out-of-date entries: the node has already been expanded, or
-        #    the entry's priority is higher than the node's current cost.
+        #    the entry's priority is higher than the node's current f.
         valid = []
         for priority, counter, node in priorityQueue.heap:
-            if node in self.expanded or priority > self.cost[node]:
+            if node in self.expanded or priority > self.f(node):
                 continue
             valid.append((priority, counter, node))
         # 2. Sort what's left. The counter breaks ties the same way pop() does.
@@ -190,9 +208,11 @@ class Dijkstra(Algorithm):
 
     def recordQueueStep(self, current, newFrontier, priorityQueue):
         valid = self.validEntries(priorityQueue)
-        # 3. Take the first 20. Each entry is (node, g, h, f): Dijkstra's has no
-        #    heuristic, so h is 0 and f = g.
-        snapshot = [(node, g, 0, g) for g, counter, node in valid[:MAX_SNAPSHOT]]
+        # 3. Take the first 20. Each entry is (node, g, h, f). For Dijkstra's h is
+        #    0, so f = g.
+        snapshot = []
+        for f, counter, node in valid[:MAX_SNAPSHOT]:
+            snapshot.append((node, self.cost[node], self.heuristic(node, self.end), f))
         # queueSize counts only the valid entries, not the raw heap length.
         self.recordStep(current, newFrontier, snapshot, len(valid))
 
@@ -202,16 +222,14 @@ def manhattanDistance(a, b):
     return abs(a.x - b.x) + abs(a.y - b.y)
 
 
-class AStar(Algorithm):
+class AStar(Dijkstra):
+    # The same as Dijkstra's, except that h is the Manhattan distance to the end
+    # instead of 0. Everything else, including run, is inherited.
     name = "A*"
 
-    def __init__(self):
-        super().__init__()
-        # h for each node worked out so far, so each one is only calculated once.
-        # The values only hold for one end node, so run must empty it at the start.
-        self.heuristicMap = {}
-
     def heuristic(self, node, end):
+        # Stored the first time it is worked out, so each node's h is only
+        # calculated once per run.
         if node not in self.heuristicMap:
             self.heuristicMap[node] = manhattanDistance(node, end)
         return self.heuristicMap[node]

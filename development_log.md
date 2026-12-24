@@ -30,8 +30,10 @@
 - [Iteration 4: A* (in progress)](#iteration-4-a-in-progress) (from Thursday 24 December 2026)
   - [4.1 What was built](#41-what-was-built)
   - [4.2 How the main parts work](#42-how-the-main-parts-work)
-  - [4.3 Testing](#43-testing)
-  - [4.4 Evidence](#44-evidence)
+  - [4.3 Design change: AStar inherits from Dijkstra's](#43-design-change-astar-inherits-from-dijkstras)
+  - [4.4 Testing](#44-testing)
+  - [4.5 Evidence](#45-evidence)
+  - [4.6 Still to do](#46-still-to-do)
 
 ---
 
@@ -1122,14 +1124,15 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
 | # | Part | Files | Commit |
 |---|---|---|---|
 | 2 | The heuristic: `manhattanDistance`, and an `AStar` class with `heuristicMap` and `heuristic(node, end)`, which stores each node's h the first time it is worked out | `algorithms.py`, `tests/test_heuristic.py` | 9f27828 |
-| 2 | Evidence for the heuristic: a terminal script for the three checks in the plan, and a screenshot of it | `tests/terminal_heuristic.py`, `screenshots/iteration 4/` | not yet committed |
+| 2 | Evidence for the heuristic: a terminal script for the three checks in the plan, and a screenshot of it | `tests/terminal_heuristic.py`, `screenshots/iteration 4/` | 606362d |
+| 2 | Design change: `AStar` now inherits from `Dijkstra` instead of straight from `Algorithm`. `Dijkstra` has a `heuristic` method that returns 0 and uses f = g + h as the priority; `AStar` only overrides `heuristic` (see 4.3) | `algorithms.py`, `tests/test_heuristic.py` | not yet committed |
 
 ### 4.2 How the main parts work
 
 - **The heuristic (part 2).** `manhattanDistance(a, b)` returns `|x₁ − x₂| + |y₁ − y₂|`: the number of up, down, left and right moves between two cells if there were no walls.
   - **Why Manhattan distance.** The grid only allows moves up, down, left and right, and every move costs at least 1. So the real cost from a node to the end can never be less than this, which means A* will still find the cheapest path.
   - **Whole numbers.** The positions are whole numbers, so h is always a whole number, and unlike `costArray` it is never infinity.
-- **The cache.** `AStar` is a subclass of `Algorithm` with a `heuristicMap` dictionary from each node to its h value, as in the data dictionary.
+- **The cache.** `heuristicMap` is a dictionary from each node to its h value, as in the data dictionary. It is set up in `Dijkstra.__init__`, so `AStar` gets it by inheritance (see 4.3).
   - `heuristic(node, end)` first checks whether the node is already in `heuristicMap`. If it is, the stored value is returned. If not, the Manhattan distance is worked out, stored and then returned.
   ```python
   def heuristic(self, node, end):
@@ -1137,12 +1140,87 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
           self.heuristicMap[node] = manhattanDistance(node, end)
       return self.heuristicMap[node]
   ```
-  - **Why it must be emptied each run.** The stored values only hold for one end node. If the end is moved between runs, the old values would be wrong. `heuristicMap` starts empty for every new `AStar`, and `run` (part 3) will empty it at the start, like the other dictionaries.
-  - `AStar.name` is "A*". It is not in the algorithm dropdown yet, because `run` has not been written.
+  - **Why it must be emptied each run.** The stored values only hold for one end node. If the end is moved between runs, the old values would be wrong. `heuristicMap` starts empty, and `run` empties it again at the start of every run, like the other dictionaries.
+- **One `run` for both algorithms.** After the design change in 4.3, `Dijkstra.run` uses f = g + h as the priority, where h comes from `self.heuristic(node, self.end)`.
+  - For a `Dijkstra` object, h is 0, so f = g and it behaves exactly as in iteration 3.
+  - For an `AStar` object, Python uses `AStar`'s `heuristic` instead, so h is the Manhattan distance and nodes nearer the end come out sooner. Nothing else in `run` changes.
+  - **Out-of-date entries.** An entry is now out of date if its priority is higher than the node's current f, not its current g. For Dijkstra's these are the same thing, because h is 0.
+  - **Snapshot entries** are `(node, g, h, f)` with the real h and f, so the internal state panel will show them for A* without any change.
+  - `AStar.name` is "A*". It is not in the algorithm dropdown yet.
 
-### 4.3 Testing
+### 4.3 Design change: AStar inherits from Dijkstra's
 
-**Automated tests: 561, all passing** (`py -m pytest`), including 15 in `tests/test_heuristic.py`.
+**What the design said.** Section 6 of the design says "BFS, Dijkstra and AStar all inherit from an abstract Algorithm class". Figure 5, the class diagram, shows three inheritance arrows going up to `Algorithm`, one each from `BFS`, `Dijkstra` and `AStar`, with the `heuristic` method on `AStar` only.
+
+**What was changed.** `AStar` is now a subclass of `Dijkstra`, which is still a subclass of `Algorithm`. `Dijkstra` has a `heuristic` method that always returns 0, and `AStar` only overrides that one method.
+
+**Why.** A* is the same algorithm as Dijkstra's, except that the priority is f = g + h instead of g. Following the design exactly would have meant copying all of `Dijkstra.run`, `validEntries` and `recordQueueStep` into `AStar` and changing a few lines in each. Two copies of the same code would have to be kept the same by hand, and a fix made in one could easily be missed in the other. With the change:
+- **There is no duplicated code.** `AStar` is a few lines long, and `run` is shared.
+- **It is a clear example of inheritance and polymorphism.** `run` calls `self.heuristic(...)` without knowing which class it belongs to, and Python picks the right version: 0 for Dijkstra's, the Manhattan distance for A*.
+- **The rest of the design still holds.** All three algorithms are still subclasses of `Algorithm`, with the same `run(grid)` and `reconstructPath`, so the Controller and Visualiser still don't need to know which one is running.
+
+**Before** (part 2): `AStar` came straight from `Algorithm`, and `Dijkstra` had no heuristic.
+```python
+class AStar(Algorithm):
+    name = "A*"
+
+    def __init__(self):
+        super().__init__()
+        self.heuristicMap = {}
+
+    def heuristic(self, node, end):
+        ...
+```
+```python
+# in Dijkstra.run
+priorityQueue.push(start, 0)
+...
+priorityQueue.push(neighbour, newCost)
+```
+
+**After:** `Dijkstra` has the heuristic, and the priority is f.
+```python
+class Dijkstra(Algorithm):
+    def __init__(self):
+        super().__init__()
+        self.heuristicMap = {}
+        self.end = None  # set by run
+
+    def heuristic(self, node, end):
+        return 0
+
+    def f(self, node):
+        return self.cost[node] + self.heuristic(node, self.end)
+```
+```python
+# in Dijkstra.run
+self.end = end
+self.heuristicMap = {}
+priorityQueue.push(start, self.f(start))
+...
+priorityQueue.push(neighbour, self.f(neighbour))
+```
+```python
+class AStar(Dijkstra):
+    name = "A*"
+
+    def heuristic(self, node, end):
+        if node not in self.heuristicMap:
+            self.heuristicMap[node] = manhattanDistance(node, end)
+        return self.heuristicMap[node]
+```
+- `validEntries` now checks `priority > self.f(node)` instead of `priority > self.cost[node]`.
+- `recordQueueStep` records `(node, g, h, f)` using the real h, instead of always `(node, g, 0, g)`.
+
+**A problem found while making the change.** At first `self.end` was only set inside `run`. Five of the Dijkstra's tests call `validEntries` directly on a `Dijkstra` that has not been run, and they failed with `AttributeError: 'Dijkstra' object has no attribute 'end'`. `__init__` now sets `self.end = None`, so the attribute always exists. Dijkstra's `heuristic` never uses `end`, so `None` is fine there.
+
+**Checking nothing broke.** All 137 Dijkstra's tests from iteration 3 passed unchanged after the change, including the hand trace of the paper grid, so Dijkstra's still behaves exactly as before.
+
+**Figure 5 needs updating** (see 4.6): the arrow from `AStar` should go to `Dijkstra` instead of `Algorithm`, and `Dijkstra` should show `heuristic()` (returning 0) and `heuristicMap`. Section 6's sentence should also say that AStar inherits from Dijkstra's.
+
+### 4.4 Testing
+
+**Automated tests: 628, all passing** (`py -m pytest`), including 82 in `tests/test_heuristic.py`.
 
 **The heuristic (15 tests).** The three asked for in the plan are the first three in the table.
 
@@ -1160,7 +1238,21 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
 | Starts empty | A new `AStar` has an empty `heuristicMap`, and each `AStar` has its own |
 | Basics | `AStar` is a subclass of `Algorithm` named "A*" |
 
-**In the terminal.** `py tests/terminal_heuristic.py` runs the three checks from the plan on an 8×6 grid with the end at (2, 2) and prints PASS or FAIL for each. It then prints h for every node, so the pattern can be checked by eye: h goes up by 1 for each step away from the end, in any direction, and walls would make no difference. All three checks pass (see 4.4).
+**The design change (67 tests).** Added in 4.3.
+
+| Test | Checks |
+|---|---|
+| Inherits from Dijkstra's | The order Python looks up methods in is `AStar`, `Dijkstra`, `Algorithm` |
+| Only overrides `heuristic` | The only method `AStar` defines is `heuristic`; its `run` is `Dijkstra.run` |
+| Dijkstra's heuristic | Always 0, and `heuristicMap` stays empty |
+| Polymorphism | The same call, `heuristic((5, 4), (2, 2))`, gives 0 for Dijkstra's and 5 for A* |
+| As cheap as Dijkstra's | On 30 random grids with walls and weights, A*'s path is valid and costs the same as Dijkstra's, or both find no path |
+| Fewer nodes expanded | On an open 20×20 grid from (2, 10) to (17, 10), both paths cost 15, but A* expands 16 nodes and Dijkstra's expands 251 |
+| A* snapshot | On 30 random grids, every entry has h equal to the Manhattan distance and f = g + h, the entries are in order of f, and the first entry is always the node expanded next |
+| Dijkstra's snapshot | h is still 0 and f = g |
+| End moved | After running, moving the end and running again, every stored h is the distance to the new end |
+
+**In the terminal.** `py tests/terminal_heuristic.py` runs the three checks from the plan on an 8×6 grid with the end at (2, 2) and prints PASS or FAIL for each. It then prints h for every node, so the pattern can be checked by eye: h goes up by 1 for each step away from the end, in any direction, and walls would make no difference. All three checks pass (see 4.5).
 
 **Checking the tests against broken versions.** The tests were run against copies of the heuristic, each with one line broken. Every one was caught.
 
@@ -1171,10 +1263,28 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
 | No cache: works out the distance every time | 3 |
 | Cache filled but the distance still worked out every time | 3 |
 
-### 4.4 Evidence
+The same was done for the design change, running the whole test suite each time. Every one was caught.
+
+| Broken version | Tests failed |
+|---|---|
+| `AStar` inherits from `Algorithm` again | 77 |
+| Dijkstra's `heuristic` returns 1 instead of 0 | 8 |
+| `f` ignores h (`return self.cost[node]`) | 32 |
+| Neighbours pushed with g instead of f | 31 |
+| Start pushed with 0 instead of f | 1 |
+| `validEntries` compares with g instead of f | 30 |
+| Snapshot always records h as 0 | 30 |
+| `run` doesn't empty `heuristicMap` | 1 |
+
+### 4.5 Evidence
 
 All screenshots are in `screenshots/iteration 4/`.
 
 **The heuristic in the terminal.** The three checks from the plan all pass. Check 3 shows the node was in `heuristicMap` after the first call, and the distance was only worked out once. The table under them shows h for every node on the grid, with the end marked E and the node from check 2 in brackets.
 
 <img src="screenshots/iteration%204/heuristic_terminal_checks.png" width="450">
+
+### 4.6 Still to do
+
+- **Update Figure 5** (the class diagram) in the design: move the inheritance arrow from `AStar` so it goes to `Dijkstra` instead of `Algorithm`, and add `heuristic()` and `heuristicMap` to `Dijkstra`. Change the sentence in section 6 to match (see 4.3).
+- Add A* to the algorithm dropdown.

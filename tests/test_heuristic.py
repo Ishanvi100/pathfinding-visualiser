@@ -1,8 +1,11 @@
+import random
+
 import pytest
 
 import algorithms
-from algorithms import Algorithm, AStar, manhattanDistance
+from algorithms import Algorithm, AStar, Dijkstra, manhattanDistance
 from grid import Grid
+from test_dijkstra import checkValidPath, makeGrid, pathCost
 
 
 @pytest.fixture
@@ -117,3 +120,112 @@ def test_each_astar_has_its_own_map(grid):
     first = AStar()
     first.heuristic(grid.getNode(0, 0), grid.getNode(9, 9))
     assert AStar().heuristicMap == {}
+
+
+# --- AStar is a subclass of Dijkstra's ---
+
+def test_astar_inherits_from_dijkstra():
+    assert AStar.__mro__ == (AStar, Dijkstra, Algorithm, object)
+
+
+def test_astar_only_overrides_heuristic():
+    # Apart from its name, the only thing AStar defines is heuristic.
+    methods = {name for name, value in vars(AStar).items() if callable(value)}
+    assert methods == {"heuristic"}
+    assert AStar.run is Dijkstra.run
+
+
+def test_dijkstras_heuristic_is_always_0(grid):
+    dijkstra = Dijkstra()
+    end = grid.getNode(0, 0)
+    for node in [grid.getNode(0, 0), grid.getNode(5, 4), grid.getNode(9, 9)]:
+        assert dijkstra.heuristic(node, end) == 0
+    assert dijkstra.heuristicMap == {}
+
+
+def test_same_call_gives_each_class_its_own_answer(grid):
+    # Polymorphism: the same method call, a different answer for each class.
+    end = grid.getNode(2, 2)
+    node = grid.getNode(5, 4)
+    answers = [algorithm.heuristic(node, end) for algorithm in (Dijkstra(), AStar())]
+    assert answers == [0, 5]
+
+
+def randomGrid(seed):
+    rng = random.Random(seed)
+    width, height = 12, 10
+    cells = [(x, y) for x in range(width) for y in range(height)]
+    start, end = rng.sample(cells, 2)
+    others = [c for c in cells if c not in (start, end)]
+    rng.shuffle(others)
+    walls = others[: len(others) // 5]
+    weights = others[len(others) // 5: len(others) // 2]
+    return makeGrid(width, height, start, end, walls=walls, weights=weights)
+
+
+@pytest.mark.parametrize("seed", range(30))
+def test_astar_finds_a_path_as_cheap_as_dijkstras(seed):
+    # Dijkstra's is already checked against Bellman-Ford in test_dijkstra.py.
+    grid = randomGrid(seed)
+    dijkstraSteps, dijkstraPath = Dijkstra().run(grid)
+    astarSteps, astarPath = AStar().run(grid)
+    if not dijkstraPath:
+        assert astarPath == []
+    else:
+        checkValidPath(grid, astarPath)
+        assert pathCost(astarPath) == pathCost(dijkstraPath)
+
+
+def test_astar_expands_far_fewer_nodes_on_an_open_grid():
+    grid = makeGrid(20, 20, (2, 10), (17, 10))
+    dijkstraSteps, dijkstraPath = Dijkstra().run(grid)
+    astarSteps, astarPath = AStar().run(grid)
+    assert pathCost(astarPath) == pathCost(dijkstraPath) == 15
+    assert len(astarSteps) < len(dijkstraSteps) / 4
+
+
+@pytest.mark.parametrize("seed", range(30))
+def test_astar_snapshot_is_g_h_f_in_pop_order(seed):
+    grid = randomGrid(seed)
+    astar = AStar()
+    steps, path = astar.run(grid)
+    end = grid.endNode
+    for step in steps:
+        fs = []
+        for node, g, h, f in step.queueSnapshot:
+            assert h == manhattanDistance(node, end)
+            assert f == g + h
+            fs.append(f)
+        assert fs == sorted(fs)
+    for this, following in zip(steps, steps[1:]):
+        # The first entry shown is always the node expanded next, so
+        # out-of-date entries are never shown and valid ones never hidden.
+        assert this.queueSnapshot
+        assert this.queueSnapshot[0][0] is following.currentNode
+
+
+def test_dijkstras_snapshot_still_has_h_0_and_heuristic_map_stays_empty():
+    grid = makeGrid(8, 8, (0, 0), (7, 7), weights=[(3, 3), (4, 4)])
+    dijkstra = Dijkstra()
+    steps, path = dijkstra.run(grid)
+    for step in steps:
+        for node, g, h, f in step.queueSnapshot:
+            assert h == 0
+            assert f == g
+    assert dijkstra.heuristicMap == {}
+
+
+def test_heuristic_map_is_emptied_when_the_end_moves(grid):
+    grid.setStart(0, 0)
+    grid.setEnd(9, 9)
+    astar = AStar()
+    astar.run(grid)
+    assert astar.heuristicMap[grid.getNode(0, 0)] == 18
+
+    grid.setEnd(0, 9)
+    steps, path = astar.run(grid)
+    newEnd = grid.endNode
+    assert astar.heuristicMap[grid.getNode(0, 0)] == 9
+    for node, h in astar.heuristicMap.items():
+        assert h == manhattanDistance(node, newEnd)
+    assert pathCost(path) == 9
