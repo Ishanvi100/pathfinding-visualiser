@@ -1,5 +1,6 @@
 from algorithms import BFS, AStar, Dijkstra
 from grid import Grid
+from metrics import Metrics
 
 MODES = ["wall", "weight", "start", "end"]
 
@@ -26,6 +27,9 @@ class Controller:
         self.visualiser = visualiser
         self.mode = "wall"
         self.currentScreen = EDITING_SCREEN
+        # The Metrics of the last run of each algorithm on this grid, keyed by
+        # the algorithm's name. Emptied whenever the grid is edited.
+        self.comparisonResults = {}
 
         self.visualiser.canvas.bind("<Button-1>", self.handleGridClick)
         self.visualiser.modeVar.trace_add("write", self.handleModeChange)
@@ -100,12 +104,14 @@ class Controller:
         try:
             # Whichever algorithm is selected in the dropdown.
             algorithm = ALGORITHMS[self.visualiser.getAlgorithmName()]()
-            steps, path = algorithm.run(self.grid)
+            steps, path, metrics = Metrics.measure(algorithm, self.grid)
         except ValueError as error:
             # No start or end yet, so stay on the editing screen.
             self.showMessage(str(error))
             return
 
+        # Running the same algorithm again replaces its entry.
+        self.comparisonResults[algorithm.name] = metrics
         self.visualiser.loadRun(steps, path, algorithm.name)
         self.currentScreen = VISUALISATION_SCREEN
         self.visualiser.showPlaybackControls()
@@ -139,6 +145,7 @@ class Controller:
 
     def clearGrid(self):
         self.grid.clear()
+        self.clearComparison()
         self.visualiser.redrawAll()
         self.showPrompt()
 
@@ -158,6 +165,7 @@ class Controller:
 
         self.grid = newGrid
         self.visualiser.setGrid(newGrid)
+        self.clearComparison()
         self.showPrompt()
 
     def handleGridClick(self, event):
@@ -178,8 +186,13 @@ class Controller:
             # Rule 4 (A4)
             self.applyMode(self.grid.nodes[x][y])
             self.showPrompt()
-            # A5: once Metrics exists in Iteration 5, clear self.comparisonResults
-            # here, because the stored results no longer match the grid.
+            # A5: the stored results no longer match the grid.
+            self.clearComparison()
+
+    def clearComparison(self):
+        # Called whenever the grid is edited: a click that changes a cell (A5),
+        # Clear Grid, or Resize.
+        self.comparisonResults = {}
 
     def isStartOrEnd(self, node):
         return node is self.grid.startNode or node is self.grid.endNode

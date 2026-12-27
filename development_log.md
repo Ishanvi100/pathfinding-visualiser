@@ -1605,8 +1605,9 @@ All screenshots are in `screenshots/iteration 4/`.
 
 | # | Part | Files | Commit |
 |---|---|---|---|
-| 1 | `Metrics` class: `nodesVisited`, `pathLength`, `pathCost` and `timeElapsed`, worked out after a run, with `run()` timed by `time.perf_counter()` | `metrics.py`, `tests/test_metrics.py`, `tests/terminal_metrics.py`, `screenshots/iteration 5/` | not yet committed |
-| 2 | Metrics tested on a small grid worked out by hand: path cost with weighted cells on the path, length and cost 0 with no path, `nodesVisited` equal to the number of steps, and `timeElapsed` 0 or more | `tests/test_metrics.py`, `tests/terminal_metrics.py`, `screenshots/iteration 5/` | not yet committed |
+| 1 | `Metrics` class: `nodesVisited`, `pathLength`, `pathCost` and `timeElapsed`, worked out after a run, with `run()` timed by `time.perf_counter()` | `metrics.py`, `tests/test_metrics.py`, `tests/terminal_metrics.py`, `screenshots/iteration 5/` | 23ff33f |
+| 1 | Metrics tested on a small grid worked out by hand: path cost with weighted cells on the path, length and cost 0 with no path, `nodesVisited` equal to the number of steps, and `timeElapsed` 0 or more | `tests/test_metrics.py`, `tests/terminal_metrics.py`, `screenshots/iteration 5/` | 23ff33f |
+| 2 | Storing results for comparison: after each run, that algorithm's `Metrics` is stored in `comparisonResults`, keyed by its name; running it again replaces the entry; editing the grid empties the dictionary (decision table 9.1, A5) | `controller.py`, `tests/test_comparison.py` | not yet committed |
 
 ### 5.2 How the main parts work
 
@@ -1631,7 +1632,26 @@ All screenshots are in `screenshots/iteration 4/`.
   - **Why the start is left out of `pathCost`.** A move costs the weight of the cell it goes into, the same rule as Dijkstra's and A*, so `pathCost` equals the end node's g. The start is never moved into.
   - **`pathLength` counts nodes, not moves.** It is one more than the number of moves. The iteration 4 log gives paths in moves (for example "126 moves" in T8), which is a `pathLength` of 127.
   - **No path:** `pathLength` and `pathCost` are both 0, and `nodesVisited` is still the number of steps.
-  - `Metrics` isn't used by the GUI yet. `Controller.runAlgorithm` still calls `run()` directly.
+  - At first `Metrics` wasn't used by the GUI: `Controller.runAlgorithm` still called `run()` directly. Part 2 changed that.
+- **Storing results for comparison (part 2).** The controller keeps a dictionary, `comparisonResults`, holding the `Metrics` of the last run of each algorithm on the current grid.
+  - **Storing.** `runAlgorithm` now calls `Metrics.measure` instead of `run()`, then stores the result under the algorithm's name, for example `comparisonResults["A*"]`. Running the same algorithm again replaces its entry, so there is never more than one entry per algorithm. A run that can't start (no start or end) stores nothing.
+  - **Clearing (A5).** In iteration 1, decision table 9.1's action A5 was left as a comment in `handleGridClick`, because `comparisonResults` didn't exist yet. It is now done: rule 4, the only rule that changes a cell, calls `clearComparison()`, which empties the dictionary. The stored results were worked out on the old grid, so they would no longer match it.
+    ```python
+    # Before (rule 4 of handleGridClick)
+    self.applyMode(self.grid.nodes[x][y])
+    self.showPrompt()
+    # A5: once Metrics exists in Iteration 5, clear self.comparisonResults
+    # here, because the stored results no longer match the grid.
+
+    # After
+    self.applyMode(self.grid.nodes[x][y])
+    self.showPrompt()
+    # A5: the stored results no longer match the grid.
+    self.clearComparison()
+    ```
+  - **Other edits.** Clear Grid and Resize also change the grid, so they call `clearComparison()` too. A resize that is rejected (not a number, or out of range) leaves the grid as it was, so it keeps the results.
+  - **What doesn't clear it.** Rules 1 to 3 of decision table 9.1 (a click on screen 2, outside the grid, or on the start or end) don't change the grid, so the results are kept. Stop, the playback buttons, changing the mode and changing the algorithm don't change the grid either.
+  - Nothing on screen shows `comparisonResults` yet.
 
 ### 5.3 Problems found and fixed
 
@@ -1642,7 +1662,7 @@ All screenshots are in `screenshots/iteration 4/`.
 
 ### 5.4 Testing
 
-**Automated tests: 897, all passing** (`py -m pytest`), including 29 in `tests/test_metrics.py`.
+**Automated tests: 920, all passing** (`py -m pytest`), including 29 in `tests/test_metrics.py` and 23 in `tests/test_comparison.py`.
 
 **Metrics (17 tests, part 1).**
 
@@ -1658,10 +1678,10 @@ All screenshots are in `screenshots/iteration 4/`.
 | Random grids | On 20 random grids, all three values match the steps and path for every algorithm |
 | Milliseconds | With the clock made to read 10.0 s then 10.25 s, `timeElapsed` is 250 ms |
 | Only `run()` timed | The clock is read straight before `run()` and straight after it, and nowhere else |
-| Real time | On a 100×100 grid, `timeElapsed` is a decimal number, 0 or more and under 10 seconds, and it is longer than for a 5×5 grid. In part 1 this checked for more than 0; part 2 changed it to 0 or more, as the plan says |
+| Real time | On a 100×100 grid, `timeElapsed` is a decimal number, 0 or more and under 10 seconds, and it is longer than for a 5×5 grid. At first this checked for more than 0; it was changed to 0 or more when the hand-worked tests were added, as the plan says |
 | Other | `measure` returns the same steps and path as calling `run()`; a missing start or end is still rejected; a `Metrics` can be made directly |
 
-**A small grid worked out by hand (12 tests, part 2).** 5×5, start (0, 2), end (4, 2), a wall down x = 2 except for the weighted cell (2, 2), and another weighted cell at (1, 2):
+**A small grid worked out by hand (12 tests, part 1).** 5×5, start (0, 2), end (4, 2), a wall down x = 2 except for the weighted cell (2, 2), and another weighted cell at (1, 2):
 
 ```
       x=0  1  2  3  4
@@ -1700,18 +1720,53 @@ y=4    .   .  #  .  .
 | Time left in seconds | 2 |
 | Clock started after `run()` | 1 |
 
-After part 2's tests were added, the same broken versions failed 12, 11, 11, 7, 2 and 1 tests.
+After the hand-worked tests were added, the same broken versions failed 12, 11, 11, 7, 2 and 1 tests.
+
+**Storing results for comparison (23 tests, part 2).** In `tests/test_comparison.py`, on the paper grid. The test asked for in the plan is the first in each half of the table.
+
+| Test | Checks |
+|---|---|
+| Two algorithms, two entries | After running BFS and then A*, `comparisonResults` has two entries, "BFS" and "A*", each a `Metrics`: BFS (10, 4, 11) and A* (7, 6, 5) |
+| All three | Three entries, in the order run; Dijkstra's (11, 6, 5) |
+| Stored straight after Run | The stored `nodesVisited` and `pathLength` match the steps and path shown on screen 2 |
+| Same algorithm again | Running A* again replaces its entry: still two entries, and a new `Metrics` with the same values |
+| Run can't start | With no start or end, nothing is stored |
+| Kept | Stop, Step Forward, Step Back, changing the mode and changing the algorithm keep the entries |
+
+| Test | Checks |
+|---|---|
+| Edit empties it | After running BFS and A*, placing one wall empties `comparisonResults` |
+| Every kind of edit | Placing or removing a wall, placing or removing a weight, moving the start and moving the end each empty it |
+| Clear Grid and Resize | Each empties it |
+| Rejected resize | "abc", 3 and 500 are rejected and keep the entries |
+| Rules 1 to 3 | A click outside the grid, on the start, on the end, or on screen 2 (where it shows "Stop the visualisation to edit the grid") keeps the entries |
+| Builds up again | After an edit, the next run starts a fresh dictionary with one entry |
+
+**Checking the tests against broken versions.** Every one was caught.
+
+| Broken version | Tests failed |
+|---|---|
+| Nothing stored after a run | 13 |
+| Running again keeps the first entry (`setdefault`) | 1 |
+| A5 left out: a click doesn't clear | 8 |
+| Every click clears, even rules 1 to 3 | 2 |
+| Clear Grid doesn't clear | 1 |
+| Resize doesn't clear | 1 |
+| Resize clears even when it is rejected | 3 |
+| Stop clears | 11 |
+
+**In the real window.** `runAlgorithm` changed, so the earlier real-window checks were run again: iteration 2 (36), the dropdown (10), the state panel (8), the iteration 3 wrap-up (7), the A* GUI (16) and the iteration 4 wrap-up. All passed, apart from T8, which fails as recorded in 4.6.
 
 ### 5.5 Evidence
 
-All screenshots are in `screenshots/iteration 5/`.
+All screenshots are in `screenshots/iteration 5/`. There are none for part 2, as nothing on screen shows `comparisonResults` yet; the tests in 5.4 are the evidence.
 
-**Metrics in the terminal (parts 1 and 2).** Every row matches the expected values.
+**Metrics in the terminal (part 1).** Every row matches the expected values.
 - **The hand-worked grid:** all three cross both weighted cells, with a path of 5 nodes costing 12. A* visits 13 nodes, against 14 for the other two.
 - **With no path:** the length and cost are 0, and all three visit 10 nodes.
 - **The paper grid:** Dijkstra's and A* find the same path costing 5, but A* visits 7 nodes against 11. BFS's path is shorter (4 nodes) but costs 11, because it goes through the weights.
 - **Times:** fractions of a millisecond, changing a little from run to run.
 
-This screenshot replaces part 1's, which only showed the paper grid. That one was never committed.
+This screenshot replaces an earlier one that only showed the paper grid. That one was never committed.
 
 <img src="screenshots/iteration%205/metrics_terminal_hand_grid_and_paper_grid.png" width="550">
