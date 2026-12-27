@@ -9,10 +9,13 @@ ALGORITHMS = {BFS.name: BFS, Dijkstra.name: Dijkstra, AStar.name: AStar}
 
 EDITING_SCREEN = 1
 VISUALISATION_SCREEN = 2
+RESULTS_SCREEN = 3
 VISUALISATION_SCREENS = (2, 3)
 
 START_PROMPT = "Place start & end, then press Run"
 EDIT_BLOCKED_MESSAGE = "Stop the visualisation to edit the grid"
+# Screen 3 has no Stop button, so rule 1 points to Back to Editor there.
+RESULTS_EDIT_BLOCKED_MESSAGE = "Press Back to Editor to edit the grid"
 SIZE_NOT_A_NUMBER_MESSAGE = "Width and height must be whole numbers"
 
 RUNNING = "Running…"
@@ -41,6 +44,8 @@ class Controller:
         self.visualiser.stepBackButton.config(command=self.stepBack)
         self.visualiser.stepForwardButton.config(command=self.stepForward)
         self.visualiser.stopButton.config(command=self.stop)
+        self.visualiser.viewResultsButton.config(command=self.viewResults)
+        self.visualiser.backToEditorButton.config(command=self.backToEditor)
         self.afterId = None
         self.showPrompt()
 
@@ -117,6 +122,21 @@ class Controller:
         self.visualiser.showPlaybackControls()
         self.updateStatus()
 
+    def viewResults(self):
+        # Screen 2 to screen 3. The button only shows on the last step.
+        visualiser = self.visualiser
+        if self.currentScreen != VISUALISATION_SCREEN or not visualiser.isLastStep():
+            return
+        self.pause()
+        self.currentScreen = RESULTS_SCREEN
+        visualiser.showResults(visualiser.algorithmName, self.comparisonResults, list(ALGORITHMS))
+        self.updateStatus()
+
+    def backToEditor(self):
+        # Screen 3 to screen 1. Like Stop, this keeps the grid and
+        # comparisonResults, so another algorithm can be run and compared.
+        self.stop()
+
     def updateStatus(self):
         visualiser = self.visualiser
         if visualiser.isLastStep():
@@ -175,7 +195,10 @@ class Controller:
         # Decision table 9.1: conditions are checked in order, C1 then C2 then C3.
         if self.currentScreen in VISUALISATION_SCREENS:
             # Rule 1 (A1)
-            self.showMessage(EDIT_BLOCKED_MESSAGE)
+            if self.currentScreen == RESULTS_SCREEN:
+                self.showMessage(RESULTS_EDIT_BLOCKED_MESSAGE)
+            else:
+                self.showMessage(EDIT_BLOCKED_MESSAGE)
         elif not self.grid.isValidPosition(x, y):
             # Rule 2 (A2): outside the grid, so ignore the click
             return

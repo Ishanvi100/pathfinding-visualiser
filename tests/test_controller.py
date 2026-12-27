@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from controller import EDIT_BLOCKED_MESSAGE, EDITING_SCREEN, MODES, Controller
+from controller import EDIT_BLOCKED_MESSAGE, EDITING_SCREEN, MODES, RESULTS_EDIT_BLOCKED_MESSAGE, Controller
 from grid import Grid
 from visualiser import CANVAS_SIZE, COLOURS, Visualiser
 
@@ -78,14 +78,17 @@ def test_rule1_clicks_during_visualisation_are_rejected_with_message(app, screen
     click(controller, 3, 6)
     assert nonEmptyCells(grid) == {}
     assert grid.startNode is None and grid.endNode is None
-    assert controller.messages == [EDIT_BLOCKED_MESSAGE]
+    # Screen 3 has no Stop button, so its message points to Back to Editor.
+    expected = EDIT_BLOCKED_MESSAGE if screen == 2 else RESULTS_EDIT_BLOCKED_MESSAGE
+    assert controller.messages == [expected]
 
 
-def test_rule1_applies_even_outside_the_grid(app):
+@pytest.mark.parametrize("screen, message", [(2, EDIT_BLOCKED_MESSAGE), (3, RESULTS_EDIT_BLOCKED_MESSAGE)])
+def test_rule1_applies_even_outside_the_grid(app, screen, message):
     _, _, controller = app
-    controller.currentScreen = 2
+    controller.currentScreen = screen
     controller.handleGridClick(SimpleNamespace(x=CANVAS_SIZE + 5, y=10))
-    assert controller.messages == [EDIT_BLOCKED_MESSAGE]
+    assert controller.messages == [message]
 
 
 def test_editing_screen_shows_no_message(app):

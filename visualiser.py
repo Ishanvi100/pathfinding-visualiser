@@ -53,6 +53,17 @@ NO_VALUE = "–"   # shown wherever a value is None (BFS has no g, h or f)
 # One line each, so the key is no wider than the table.
 STATE_KEY = ["g = cost so far", "h = estimate to end", "f = g + h"]
 
+# Screen 3's comparison table: one row per algorithm. (key, heading, widest text
+# it must fit), measured in the real font like the state panel.
+COMPARISON_COLUMNS = [
+    ("algorithm", "Algorithm", "Dijkstra's"),
+    ("visited", "Nodes visited", "10000"),
+    ("length", "Path length", "10000"),
+    ("cost", "Path cost", "100000"),
+    ("time", "Time (ms)", "00000.000"),
+]
+NOT_RUN_NOTE = f"{NO_VALUE} = not run on this grid yet"
+
 UNTOUCHED = "untouched"
 FRONTIER = "frontier"
 VISITED = "visited"
@@ -73,6 +84,22 @@ def moreText(step):
     # The snapshot stops at 20 entries; queueSize counts all of them.
     hidden = step.queueSize - len(step.queueSnapshot)
     return f"and {hidden} more" if hidden > 0 else ""
+
+
+def summaryText(name, metrics):
+    # Screen 3's summary line for the run just watched.
+    steps = f"{name}: {metrics.nodesVisited} steps taken"
+    if metrics.pathLength == 0:
+        return f"{steps} · No path found"
+    return f"{steps} · Path length {metrics.pathLength} · Path cost {metrics.pathCost}"
+
+
+def comparisonRow(name, metrics):
+    # One row of the comparison table; dashes if the algorithm hasn't been run.
+    if metrics is None:
+        return (name, NO_VALUE, NO_VALUE, NO_VALUE, NO_VALUE)
+    return (name, str(metrics.nodesVisited), str(metrics.pathLength), str(metrics.pathCost),
+            f"{metrics.timeElapsed:.3f}")
 
 
 def displayStateAt(grid, steps, i, path):
@@ -102,6 +129,7 @@ class Visualiser:
         self.grid = grid
         self.buildControls()
         self.buildPlaybackControls()
+        self.buildResultsScreen()
         self.canvas = tk.Canvas(root, width=CANVAS_SIZE, height=CANVAS_SIZE, bg="white")
         self.canvas.pack(padx=5)
         self.buildLegend()
@@ -198,6 +226,10 @@ class Visualiser:
         self.stopButton = tk.Button(controls, text="Stop", width=6)
         self.stopButton.pack(side="left", padx=(10, 0))
 
+        # Only packed on the last step (updatePlayback), so the user can still
+        # step back before moving on to screen 3.
+        self.viewResultsButton = tk.Button(controls, text="View Results")
+
         self.speedScale = tk.Scale(
             controls, from_=MIN_SPEED, to=MAX_SPEED, orient="horizontal",
             label="Speed (ms per step)", length=200, resolution=10,
@@ -250,6 +282,50 @@ class Visualiser:
         self.moreLabel = tk.Label(panel, text="", anchor="w")
         self.moreLabel.pack(fill="x", padx=5, pady=(2, 5))
 
+    def buildResultsScreen(self):
+        # Screen 3. Built now but not packed until View Results is pressed.
+        controls = tk.Frame(self.root)
+        self.resultsControls = controls
+        self.backToEditorButton = tk.Button(controls, text="Back to Editor")
+        self.backToEditorButton.pack(side="left")
+        self.summaryLabel = tk.Label(controls, text="", anchor="w")
+        self.summaryLabel.pack(side="left", padx=(15, 0))
+
+        panel = tk.LabelFrame(self.root, text="Comparison")
+        self.comparisonPanel = panel
+        font = tkfont.nametofont("TkDefaultFont")
+        self.comparisonTable = ttk.Treeview(
+            panel, columns=[key for key, _, _ in COMPARISON_COLUMNS], show="headings",
+            height=1, selectmode="none", style=STATE_STYLE,
+        )
+        for key, heading, widest in COMPARISON_COLUMNS:
+            self.comparisonTable.heading(key, text=heading)
+            width = max(font.measure(heading), font.measure(widest)) + 16
+            anchor = "w" if key == "algorithm" else "center"
+            self.comparisonTable.column(key, width=width, anchor=anchor, stretch=False)
+        self.comparisonTable.pack(padx=5, pady=(5, 0))
+        self.notRunLabel = tk.Label(panel, text=NOT_RUN_NOTE, anchor="w")
+        self.notRunLabel.pack(fill="x", padx=5, pady=(2, 5))
+
+    def showResults(self, name, results, names):
+        # results maps algorithm names to Metrics; names gives the row order.
+        self.summaryLabel.config(text=summaryText(name, results[name]))
+        self.comparisonTable.delete(*self.comparisonTable.get_children())
+        for rowName in names:
+            self.comparisonTable.insert("", "end", values=comparisonRow(rowName, results.get(rowName)))
+        self.comparisonTable.config(height=len(names))
+
+        self.playbackControls.pack_forget()
+        self.metricsPanel.pack_forget()
+        self.statePanel.pack_forget()
+        self.resultsControls.pack(fill="x", padx=5, pady=5, before=self.canvas)
+        self.comparisonPanel.pack(side="right", anchor="n", padx=(0, 5), before=self.canvas)
+
+    def comparisonRows(self):
+        # The text in each row of the comparison table, top to bottom.
+        return [tuple(self.comparisonTable.item(row, "values"))
+                for row in self.comparisonTable.get_children()]
+
     def updateStatePanel(self):
         self.stateTable.delete(*self.stateTable.get_children())
         if self.currentStep is None:
@@ -277,6 +353,8 @@ class Visualiser:
         self.playbackControls.pack_forget()
         self.metricsPanel.pack_forget()
         self.statePanel.pack_forget()
+        self.resultsControls.pack_forget()
+        self.comparisonPanel.pack_forget()
         self.editingControls.pack(fill="x", padx=5, pady=5, before=self.canvas)
 
     def setAlgorithmChoices(self, names):
@@ -308,6 +386,10 @@ class Visualiser:
         self.stepForwardButton.config(
             state="normal" if self.currentStep < lastStep else "disabled"
         )
+        if self.currentStep == lastStep:
+            self.viewResultsButton.pack(side="left", padx=(10, 0), after=self.stopButton)
+        else:
+            self.viewResultsButton.pack_forget()
 
     def setGrid(self, grid):
         self.grid = grid
