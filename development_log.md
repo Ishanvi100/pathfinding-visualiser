@@ -36,6 +36,12 @@
   - [4.6 Wrap-up tests](#46-wrap-up-tests)
   - [4.7 Evidence](#47-evidence)
   - [4.8 Still to do](#48-still-to-do)
+- [Iteration 5: metrics (in progress)](#iteration-5-metrics-in-progress) (from Sunday 27 December 2026)
+  - [5.1 What was built](#51-what-was-built)
+  - [5.2 How the main parts work](#52-how-the-main-parts-work)
+  - [5.3 Problems found and fixed](#53-problems-found-and-fixed)
+  - [5.4 Testing](#54-testing)
+  - [5.5 Evidence](#55-evidence)
 
 ---
 
@@ -1131,7 +1137,7 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
 | 4 | Queue snapshot for A*: entries are `(node, g, h, f)` with all three filled in; an entry is out of date if its node has been expanded or its priority is higher than g + h. Already done by the design change, so only a comment changed in the code; the rest is new tests, a terminal script and a screenshot | `algorithms.py`, `tests/test_astar_snapshot.py`, `tests/terminal_astar_snapshot.py`, `screenshots/iteration 4/` | 437afdf |
 | 5 | A* tested before the GUI: the paper grid against the hand trace, T7 in the terminal, never more nodes expanded than Dijkstra's, f = g at the end node, no path, no duplicates. No code change was needed, only new tests, two terminal scripts and two screenshots | `tests/test_astar.py`, `tests/terminal_astar_paper_grid.py`, `tests/terminal_t7.py`, `screenshots/iteration 4/` | f7552dc |
 | 6 | GUI: A* added to the algorithm dropdown, so the panel's h and f columns fill in by themselves; a key above the panel's table explains g, h and f | `controller.py`, `visualiser.py`, `tests/test_astar_gui.py`, `tests/test_algorithm_menu.py`, `tests/test_state_panel.py`, `screenshots/iteration 4/` | c2c57e1 |
-| 7 | Wrap-up: T7, T8 and T9 (with A*) run in the real window. T8 failed, and a further test on mazes with dead ends shows why | `tests/test_t8_maze.py`, `tests/terminal_t8.py`, `screenshots/iteration 4/`, `development_log.md` | not yet committed |
+| 7 | Wrap-up: T7, T8 and T9 (with A*) run in the real window. T8 failed, and a further test on mazes with dead ends shows why | `tests/test_t8_maze.py`, `tests/terminal_t8.py`, `screenshots/iteration 4/`, `development_log.md` | ba3e1cd |
 
 ### 4.2 How the main parts work
 
@@ -1589,3 +1595,123 @@ All screenshots are in `screenshots/iteration 4/`.
 - ~~Add A* to the algorithm dropdown.~~ Done in part 6.
 - Run T11 once its test plan row is added.
 - Use the T8 finding in the evaluation (see 4.6), and consider changing T8's test data or expected outcome in the test plan.
+
+## Iteration 5: metrics (in progress)
+
+**Started:** Sunday 27 December 2026
+**Aim:** Work out metrics after each run, starting with a `Metrics` class that holds them.
+
+### 5.1 What was built
+
+| # | Part | Files | Commit |
+|---|---|---|---|
+| 1 | `Metrics` class: `nodesVisited`, `pathLength`, `pathCost` and `timeElapsed`, worked out after a run, with `run()` timed by `time.perf_counter()` | `metrics.py`, `tests/test_metrics.py`, `tests/terminal_metrics.py`, `screenshots/iteration 5/` | not yet committed |
+| 2 | Metrics tested on a small grid worked out by hand: path cost with weighted cells on the path, length and cost 0 with no path, `nodesVisited` equal to the number of steps, and `timeElapsed` 0 or more | `tests/test_metrics.py`, `tests/terminal_metrics.py`, `screenshots/iteration 5/` | not yet committed |
+
+### 5.2 How the main parts work
+
+- **`Metrics` (part 1).** A new class in `metrics.py` holding four values for one run:
+
+  | Value | Worked out as | Paper grid with A* |
+  |---|---|---|
+  | `nodesVisited` | The number of steps, one per node expanded | 7 |
+  | `pathLength` | The number of nodes in the final path, start and end included | 6 |
+  | `pathCost` | The sum of the weights of every path node after the start | 5 |
+  | `timeElapsed` | The time taken by `run()`, in milliseconds | about 0.1 ms |
+
+  - **`Metrics.fromRun(steps, path, timeElapsed)`** works out the first three values from a finished run.
+  - **`Metrics.measure(algorithm, grid)`** times the run and returns the steps, the path and the metrics together:
+    ```python
+    start = perf_counter()
+    steps, path = algorithm.run(grid)
+    timeElapsed = (perf_counter() - start) * 1000  # seconds to milliseconds
+    ```
+    Only `run()` is between the two clock readings, so working out the other metrics isn't counted in the time.
+  - **Why `perf_counter()`.** It is Python's most precise clock for measuring short times, and it can't jump if the computer's clock is changed. A run on a small grid takes well under a millisecond, so a less precise clock could show 0.
+  - **Why the start is left out of `pathCost`.** A move costs the weight of the cell it goes into, the same rule as Dijkstra's and A*, so `pathCost` equals the end node's g. The start is never moved into.
+  - **`pathLength` counts nodes, not moves.** It is one more than the number of moves. The iteration 4 log gives paths in moves (for example "126 moves" in T8), which is a `pathLength` of 127.
+  - **No path:** `pathLength` and `pathCost` are both 0, and `nodesVisited` is still the number of steps.
+  - `Metrics` isn't used by the GUI yet. `Controller.runAlgorithm` still calls `run()` directly.
+
+### 5.3 Problems found and fixed
+
+| # | Where | What happened | Why | Change | Result |
+|---|---|---|---|---|---|
+| 1 | Part 1: `tests/terminal_metrics.py` | The script's description said all the expected values came from the hand traces, but there is no BFS hand trace | The BFS values were taken from the program's output, not worked out separately, so checking against them proved nothing | BFS's order was worked out by hand, taking neighbours up, right, down, left: (0,1) (0,0) (1,1) (0,2) (1,0) (2,1) (1,2) (0,3) (2,0), then the end (3,1), which is 10 nodes. The path and its cost of 11 are from T6 in iteration 3. The description now says where each value comes from | BFS's expected values are checked independently |
+| 2 | Part 1 evidence: terminal screenshot | The last line wrapped in the middle of a word | It was longer than the console was wide | The line was split in two | Reads properly in the screenshot |
+
+### 5.4 Testing
+
+**Automated tests: 897, all passing** (`py -m pytest`), including 29 in `tests/test_metrics.py`.
+
+**Metrics (17 tests, part 1).**
+
+| Test | Checks |
+|---|---|
+| Paper grid | BFS 10 visited, length 4, cost 11; Dijkstra's 11, 6, 5; A* 7, 6, 5, matching the hand traces and the hand check of BFS |
+| `nodesVisited` | Equals the number of steps |
+| `pathLength` | Counts nodes, not moves: start next to end gives 2 |
+| Start left out | A hand-made path whose first node is weighted costs 1 + 5 + 1, not 5 + 1 + 5 + 1 |
+| Weights counted | A path through two weighted cells costs 5 + 5 + 1 |
+| No path | A walled-in start gives `nodesVisited` 1, `pathLength` 0 and `pathCost` 0 for all three algorithms |
+| T8 maze | 127 visited, length 127, cost 126 |
+| Random grids | On 20 random grids, all three values match the steps and path for every algorithm |
+| Milliseconds | With the clock made to read 10.0 s then 10.25 s, `timeElapsed` is 250 ms |
+| Only `run()` timed | The clock is read straight before `run()` and straight after it, and nowhere else |
+| Real time | On a 100×100 grid, `timeElapsed` is a decimal number, 0 or more and under 10 seconds, and it is longer than for a 5×5 grid. In part 1 this checked for more than 0; part 2 changed it to 0 or more, as the plan says |
+| Other | `measure` returns the same steps and path as calling `run()`; a missing start or end is still rejected; a `Metrics` can be made directly |
+
+**A small grid worked out by hand (12 tests, part 2).** 5×5, start (0, 2), end (4, 2), a wall down x = 2 except for the weighted cell (2, 2), and another weighted cell at (1, 2):
+
+```
+      x=0  1  2  3  4
+y=0    .   .  #  .  .
+y=1    .   .  #  .  .
+y=2    S   5  5  .  E
+y=3    .   .  #  .  .
+y=4    .   .  #  .  .
+```
+
+- **The path, by hand.** The only way through the wall is (2, 2), and the only way into that is (1, 2), so every algorithm's path is (0,2) (1,2) (2,2) (3,2) (4,2): 5 nodes, costing 5 + 5 + 1 + 1 = 12.
+- **Nodes visited, by hand**, taking neighbours up, right, down, left:
+  - **BFS:** in the order they join the queue, until the end comes out: (0,2) (0,1) (1,2) (0,3) (0,0) (1,1) (2,2) (1,3) (0,4) (1,0) (3,2) (1,4) (3,1) (4,2), which is 14.
+  - **Dijkstra's:** in order of cost. First the 9 cells left of the wall that cost 0 to 3, then (1,2) at 5, (2,2) at 10, (3,2) at 11, then (3,1) and the end, both at 12. (3,1) comes out first because it was pushed first. That makes 14.
+  - **A*:** in order of f = g + h, with h = |x − 4| + |y − 2|: (0,2) with f 4; (0,1), (0,3), (1,1), (1,3) with f 6; (1,2), (0,0), (0,4), (1,0), (1,4) with f 8; then (2,2), (3,2) and the end with f 12. (3,1) and (3,3) have f 14, so they are never expanded. That makes 13.
+- **No path.** With (2, 2) made into a wall, all three visit only the 10 cells left of the wall.
+- The program matched the hand working exactly, including the order of every node expanded.
+
+| Test (each for BFS, Dijkstra's and A*) | Checks |
+|---|---|
+| Path cost with weighted cells on the path | The path is the one above, with 2 weighted cells on it; `pathLength` 5 and `pathCost` 12 |
+| `nodesVisited` equals the number of steps | The nodes are expanded in the hand-worked order, and `nodesVisited` equals the number of steps: 14, 14 and 13 |
+| No path | Empty path; `pathLength` 0 and `pathCost` 0; `nodesVisited` equals the number of steps, 10 |
+| Time 0 or more | Over 20 runs each, `timeElapsed` is always 0 or more. It varies between runs, so no exact value is tested |
+
+**In the terminal.** `py tests/terminal_metrics.py` draws the hand-worked grid and prints the four metrics for each algorithm, with the expected values next to them, for the hand-worked grid, the same grid with no path, and the paper grid. Each row shows PASS when the first three match, `nodesVisited` equals the number of steps, and the time is 0 or more.
+
+**Checking the tests against broken versions.** Every one was caught.
+
+| Broken version | Tests failed |
+|---|---|
+| `nodesVisited` from the path instead of the steps | 6 |
+| `pathLength` counts moves instead of nodes | 8 |
+| `pathCost` includes the start | 8 |
+| `pathCost` counts moves instead of weights | 4 |
+| Time left in seconds | 2 |
+| Clock started after `run()` | 1 |
+
+After part 2's tests were added, the same broken versions failed 12, 11, 11, 7, 2 and 1 tests.
+
+### 5.5 Evidence
+
+All screenshots are in `screenshots/iteration 5/`.
+
+**Metrics in the terminal (parts 1 and 2).** Every row matches the expected values.
+- **The hand-worked grid:** all three cross both weighted cells, with a path of 5 nodes costing 12. A* visits 13 nodes, against 14 for the other two.
+- **With no path:** the length and cost are 0, and all three visit 10 nodes.
+- **The paper grid:** Dijkstra's and A* find the same path costing 5, but A* visits 7 nodes against 11. BFS's path is shorter (4 nodes) but costs 11, because it goes through the weights.
+- **Times:** fractions of a millisecond, changing a little from run to run.
+
+This screenshot replaces part 1's, which only showed the paper grid. That one was never committed.
+
+<img src="screenshots/iteration%205/metrics_terminal_hand_grid_and_paper_grid.png" width="550">
