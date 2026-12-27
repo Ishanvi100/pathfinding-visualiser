@@ -1266,8 +1266,9 @@ class AStar(Dijkstra):
 | 9 | Part 5 terminal scripts | The columns of the paper grid, the grid names in T7 and the T7 table did not line up. In T7, a weighted cell on a path was drawn as a path cell, so grid A looked as if 12 moves should cost 12, not 16 | The headings were spaced by hand, and the path marks are drawn over the cell type | Headings worked out from the column widths; a line added to the T7 key explaining that weighted cells on a path are drawn as path cells | Lined up and explained in the screenshots |
 | 10 | Part 6: three new GUI tests | **Failed**: `AttributeError: 'Visualiser' object has no attribute 'finalPath'` (twice) and `'Controller' object has no attribute 'screen'` | The tests were written using the wrong attribute names. The path shown on screen 2 is `visualiser.path` (`finalPath` belongs to the algorithm), and the screen number is `controller.currentScreen` | The tests use `visualiser.path` and `controller.currentScreen`. The algorithm was right; the tests were wrong | All 17 pass |
 | 11 | Part 6 evidence: dropdown screenshot | A strip of whatever was behind the app showed along the bottom of the screenshot | The area grabbed was made taller in case the open list hung below the window, but the list fits inside the window | The screenshot was cropped to the bottom of the window, and the uncropped one deleted | Only the app is in the screenshot |
+| 12 | Part 7 write-up: the explanation of maze 18 in 4.6 | The first explanation of why A* saved nothing on maze 18 said its dead ends lay between the start and the end, so h couldn't rule them out | This was a guess, written without checking what the algorithms actually did on that maze | The program was run on maze 18 and the visited nodes counted: all three visited only the 45 cells on the path, so they never went into a dead end at all. The explanation in 4.6 was rewritten to say this | The explanation matches what the program does |
 
-**Problem 1 is a mistake in the design.** Problem 2 was a real error in the code, caught by the existing tests. Problems 3 to 5 were in how the evidence screenshots were taken, not in the program. Problem 6 was in a search script, not the program; the `Grid` validation from iteration 1 rejected the size as it should. Problems 7 and 8 were in the tests: in 7 the test was wrong, and in 8 a test was missing. Problem 9 was in the layout of the terminal output. Problem 10 was in the tests, and 11 in taking a screenshot.
+**Problem 1 is a mistake in the design.** Problem 2 was a real error in the code, caught by the existing tests. Problems 3 to 5 were in how the evidence screenshots were taken, not in the program. Problem 6 was in a search script, not the program; the `Grid` validation from iteration 1 rejected the size as it should. Problems 7 and 8 were in the tests: in 7 the test was wrong, and in 8 a test was missing. Problem 9 was in the layout of the terminal output. Problem 10 was in the tests, and 11 in taking a screenshot. Problem 12 was in an explanation in this log, not in the program.
 
 **2. `self.end` before `run` (`algorithms.py`).**
 ```python
@@ -1601,6 +1602,32 @@ All screenshots are in `screenshots/iteration 4/`.
 **Started:** Sunday 27 December 2026
 **Aim:** Work out metrics after each run, store them, and show them on a results screen (screen 3) to compare the algorithms.
 
+**What iteration 5 is about, in short.** By the end of iteration 4 the program could run BFS, Dijkstra's and A* and replay them step by step. Nothing stayed afterwards, though: the live metrics disappeared when the user pressed Stop, so there was no way to put the three algorithms side by side. Iteration 5 adds that in three parts, each building on the one before:
+
+| Part | What it adds | Main file |
+|---|---|---|
+| 1 | A `Metrics` class that works out four numbers for one run: nodes visited, path length, path cost and the time taken | `metrics.py` |
+| 2 | A dictionary in the controller, `comparisonResults`, that keeps the `Metrics` of each algorithm run on the current grid, and is emptied when the grid is edited | `controller.py` |
+| 3 | Screen 3, Results and Comparison, which shows the run's summary, the final grid with the path, and a table comparing every algorithm run on this grid | `visualiser.py`, `controller.py` |
+
+**What now happens when the user runs an algorithm:**
+1. **Run** is pressed. The controller calls `Metrics.measure`, which runs the algorithm, times it, and returns the steps, the path and a `Metrics` object (part 1).
+2. The `Metrics` object is stored in `comparisonResults` under the algorithm's name, for example `comparisonResults["A*"]` (part 2).
+3. The replay plays on screen 2 as before. When it reaches the last step, a **View Results** button appears (part 3).
+4. **View Results** opens screen 3: the summary line, the final grid and the comparison table (part 3).
+5. **Back to Editor** returns to screen 1 with the grid and `comparisonResults` kept, so the user can run another algorithm and fill in its row (part 3).
+6. **Editing the grid** empties `comparisonResults`, because the stored results were for the old grid (part 2).
+
+How the three screens now connect:
+
+```
+             Run                       View Results (last step only)
+ Screen 1  ------->  Screen 2 (replay)  ---------------------------->  Screen 3 (results)
+ (editing) <-------                                                         |
+     ^       Stop                                                           |
+     +---------------------------- Back to Editor --------------------------+
+```
+
 ### 5.1 What was built
 
 | # | Part | Files | Commit |
@@ -1608,7 +1635,7 @@ All screenshots are in `screenshots/iteration 4/`.
 | 1 | `Metrics` class: `nodesVisited`, `pathLength`, `pathCost` and `timeElapsed`, worked out after a run, with `run()` timed by `time.perf_counter()` | `metrics.py`, `tests/test_metrics.py`, `tests/terminal_metrics.py`, `screenshots/iteration 5/` | 23ff33f |
 | 1 | Metrics tested on a small grid worked out by hand: path cost with weighted cells on the path, length and cost 0 with no path, `nodesVisited` equal to the number of steps, and `timeElapsed` 0 or more | `tests/test_metrics.py`, `tests/terminal_metrics.py`, `screenshots/iteration 5/` | 23ff33f |
 | 2 | Storing results for comparison: after each run, that algorithm's `Metrics` is stored in `comparisonResults`, keyed by its name; running it again replaces the entry; editing the grid empties the dictionary (decision table 9.1, A5) | `controller.py`, `tests/test_comparison.py` | 3fa58da |
-| 3 | Screen 3, Results and Comparison: a View Results button on the last step of the replay; a summary line; the final grid with the path; a comparison table with one row per algorithm and dashes for those not run; Back to Editor, which keeps the grid and the stored results | `visualiser.py`, `controller.py`, `tests/test_results_screen.py`, `tests/test_controller.py`, `screenshots/iteration 5/` | not yet committed |
+| 3 | Screen 3, Results and Comparison: a View Results button on the last step of the replay; a summary line; the final grid with the path; a comparison table with one row per algorithm and dashes for those not run; Back to Editor, which keeps the grid and the stored results | `visualiser.py`, `controller.py`, `tests/test_results_screen.py`, `tests/test_controller.py`, `screenshots/iteration 5/` | 9125a21 |
 
 ### 5.2 How the main parts work
 
@@ -1634,6 +1661,21 @@ All screenshots are in `screenshots/iteration 4/`.
   - **`pathLength` counts nodes, not moves.** It is one more than the number of moves. The iteration 4 log gives paths in moves (for example "126 moves" in T8), which is a `pathLength` of 127.
   - **No path:** `pathLength` and `pathCost` are both 0, and `nodesVisited` is still the number of steps.
   - At first `Metrics` wasn't used by the GUI: `Controller.runAlgorithm` still called `run()` directly. Part 2 changed that.
+
+**The part 1 code.** The whole of `metrics.py`:
+
+<img src="screenshots/iteration%205/code_metrics_class.png" width="750">
+
+- **Lines 7–11:** each `Metrics` object holds the four values for one run. The comments say what each one means, so the units can't be mixed up (for example, `timeElapsed` is in milliseconds, not seconds).
+- **Lines 14–19, `fromRun`:** works out three of the values from a finished run.
+  - `nodesVisited` is the number of steps, because each step expands one node (line 15).
+  - `pathLength` is the number of nodes in the path, start and end included (line 16).
+  - `pathCost` adds up the weights of the path nodes (line 18). `path[1:]` skips the first node, the start, because a move costs the weight of the cell it goes into, and the start is never moved into.
+- **Lines 22–28, `measure`:** the method the controller uses.
+  - Line 25 reads the clock, line 26 runs the algorithm, and line 27 reads the clock again. Only `run()` is between the two readings, so working out the metrics isn't counted in the time.
+  - `perf_counter()` gives seconds, so line 27 multiplies by 1000 to give milliseconds.
+  - Line 28 returns the steps and path as well, so the controller doesn't have to run the algorithm a second time to get the replay.
+
 - **Storing results for comparison (part 2).** The controller keeps a dictionary, `comparisonResults`, holding the `Metrics` of the last run of each algorithm on the current grid.
   - **Storing.** `runAlgorithm` now calls `Metrics.measure` instead of `run()`, then stores the result under the algorithm's name, for example `comparisonResults["A*"]`. Running the same algorithm again replaces its entry, so there is never more than one entry per algorithm. A run that can't start (no start or end) stores nothing.
   - **Clearing (A5).** In iteration 1, decision table 9.1's action A5 was left as a comment in `handleGridClick`, because `comparisonResults` didn't exist yet. It is now done: rule 4, the only rule that changes a cell, calls `clearComparison()`, which empties the dictionary. The stored results were worked out on the old grid, so they would no longer match it.
@@ -1653,6 +1695,25 @@ All screenshots are in `screenshots/iteration 4/`.
   - **Other edits.** Clear Grid and Resize also change the grid, so they call `clearComparison()` too. A resize that is rejected (not a number, or out of range) leaves the grid as it was, so it keeps the results.
   - **What doesn't clear it.** Rules 1 to 3 of decision table 9.1 (a click on screen 2, outside the grid, or on the start or end) don't change the grid, so the results are kept. Stop, the playback buttons, changing the mode and changing the algorithm don't change the grid either.
   - At first nothing on screen showed `comparisonResults`. Part 3 added screen 3 to show it.
+
+**The part 2 code.** `runAlgorithm` in `controller.py`, which stores the results:
+
+<img src="screenshots/iteration%205/code_run_algorithm_stores_metrics.png" width="550">
+
+- **Line 111:** makes an object of whichever algorithm is selected in the dropdown.
+- **Line 112:** `Metrics.measure` runs and times it (part 1).
+- **Lines 113–116:** if there is no start or end, `run()` raises a `ValueError`. The message is shown and the method returns, so nothing is stored and the program stays on screen 1.
+- **Line 119:** stores the metrics under the algorithm's name. A dictionary key can only appear once, so running the same algorithm again replaces its old entry.
+- **Lines 120–123:** load the replay and move to screen 2, as before.
+
+`handleGridClick`, which clears the results when a cell changes. Lines 196–201 belong to part 3 and are explained there.
+
+<img src="screenshots/iteration%205/code_handle_grid_click_rule1_and_a5.png" width="620">
+
+- **Lines 195–207:** the conditions of decision table 9.1 are checked in order. Rules 1 to 3 (screen 2 or 3, outside the grid, on the start or end) leave the grid unchanged and never reach line 213, so the stored results are kept.
+- **Lines 209–213, rule 4:** the only rule that changes a cell. After the change, line 213 calls `clearComparison()`. This is action A5, which was only a comment until now.
+- **Lines 215–218:** `clearComparison()` replaces the dictionary with an empty one. It is a method of its own because Clear Grid and Resize call it too, so the three places can't do it differently.
+
 - **Screen 3: Results and Comparison (part 3).**
   - **How you get there: a View Results button, not an automatic switch.** When the replay reaches the last step, a View Results button appears next to Stop on screen 2. Pressing it opens screen 3. The program doesn't switch to screen 3 by itself when the replay ends.
     - **Why.** The user may still want to look at the last few steps, for example to watch the path appear again or to check the queue in the internal state panel. An automatic switch would take them away from the replay at the moment it finishes, and they would have to run it again to step back.
@@ -1679,17 +1740,87 @@ All screenshots are in `screenshots/iteration 4/`.
             self.showMessage(EDIT_BLOCKED_MESSAGE)
     ```
 
+**The part 3 code.**
+
+*1. Showing View Results only on the last step:* `updatePlayback` in `visualiser.py`, which runs after every step.
+
+<img src="screenshots/iteration%205/code_update_playback_view_results_button.png" width="650">
+
+- **Line 382:** the index of the last step. Steps are numbered from 0, so it is one less than the number of steps.
+- **Lines 389–390:** on the last step the button is packed (placed on screen) straight after Stop.
+- **Lines 391–392:** on any other step it is taken off the screen with `pack_forget()`. Step Back from the last step goes through this line, which is why the button disappears again.
+
+*2. Moving between the screens:* `viewResults` and `backToEditor` in `controller.py`.
+
+<img src="screenshots/iteration%205/code_view_results_and_back_to_editor.png" width="700">
+
+- **Lines 128–129:** a safety check. View Results only works on screen 2 and on the last step; at any other time the method returns without doing anything.
+- **Line 130:** stops the playback timer if it is running.
+- **Line 131:** records that the program is now on screen 3, which the rule 1 check in `handleGridClick` uses.
+- **Line 132:** asks the view to draw screen 3. It passes the name of the algorithm just run (for the summary), all the stored results, and the list of every algorithm name (`list(ALGORITHMS)`), so that every algorithm gets a row even if it hasn't been run.
+- **Lines 135–138:** Back to Editor just calls `stop()`, the same as the Stop button on screen 2. `stop()` was already written to keep the grid, and part 2 made sure it doesn't clear `comparisonResults`, so nothing new was needed.
+
+*3. The summary line and the table rows:* two functions in `visualiser.py`.
+
+<img src="screenshots/iteration%205/code_summary_text_and_comparison_row.png" width="650">
+
+- **Lines 89–94, `summaryText`:** builds the summary line. Line 92 checks for no path: `pathLength` is 0 only when no path was found (part 1), and then line 93 gives "No path found" instead of the length and cost.
+- **Lines 97–102, `comparisonRow`:** builds one row of the table. If the algorithm has no stored result, `metrics` is `None` and line 100 fills the row with dashes. Otherwise the numbers are turned into text, with the time rounded to 3 decimal places (line 102).
+- These are plain functions, not methods, so the tests can check the text they give without opening a window.
+
+*4. Drawing screen 3:* `showResults` in `visualiser.py`.
+
+<img src="screenshots/iteration%205/code_show_results.png" width="750">
+
+- **Line 312:** writes the summary line.
+- **Line 313:** deletes the old rows first, otherwise rows from the last visit to screen 3 would still be there.
+- **Lines 314–315:** adds one row per algorithm, in the order given (BFS, Dijkstra's, A*). `results.get(rowName)` gives `None` for an algorithm with no entry, which `comparisonRow` turns into dashes.
+- **Line 316:** makes the table exactly as many rows high as there are algorithms.
+- **Lines 318–322:** hides screen 2's playback buttons, live metrics and internal state panel, and shows the summary bar above the grid and the comparison table to its right. The grid itself is not redrawn, so it still shows the last step with the path.
+
 ### 5.3 Problems found and fixed
 
 | # | Where | What happened | Why | Change | Result |
 |---|---|---|---|---|---|
 | 1 | Part 1: `tests/terminal_metrics.py` | The script's description said all the expected values came from the hand traces, but there is no BFS hand trace | The BFS values were taken from the program's output, not worked out separately, so checking against them proved nothing | BFS's order was worked out by hand, taking neighbours up, right, down, left: (0,1) (0,0) (1,1) (0,2) (1,0) (2,1) (1,2) (0,3) (2,0), then the end (3,1), which is 10 nodes. The path and its cost of 11 are from T6 in iteration 3. The description now says where each value comes from | BFS's expected values are checked independently |
 | 2 | Part 1 evidence: terminal screenshot | The last line wrapped in the middle of a word | It was longer than the console was wide | The line was split in two | Reads properly in the screenshot |
-| 3 | Part 3: `tests/test_controller.py` (from iteration 1) | After the rule 1 message change, `test_rule1_clicks_during_visualisation_are_rejected_with_message` failed for screen 3 | The test was written in iteration 1, when screens 2 and 3 were planned to share one message. It still expected "Stop the visualisation to edit the grid" on screen 3 | The test now expects the screen 3 message on screen 3. `test_rule1_applies_even_outside_the_grid` only checked screen 2, so it now checks both screens, each with its own message | Both tests pass, and now cover both messages |
-| 4 | Part 3: `tests/test_results_screen.py` | A new test, "View Results pauses playback", failed: the replay was still playing afterwards | The test pressed Play on the last step and then View Results. Play on the last step starts again from step 1, so it was no longer the last step and View Results correctly did nothing. The replay also stops by itself on the last step, so it can't be playing on the last step | The test was replaced by one that checks this: after Play on the last step, View Results is hidden, pressing it does nothing, and the replay carries on. The `pause()` in `viewResults()` was kept as a safeguard, but no test can reach it | 25 tests pass |
-| 5 | Part 3: real-window check | "Grid kept after Back to Editor" failed, although the A* results afterwards matched the paper grid | Resize makes a new `Grid`. The check script still held the grid from before the resize, so it was looking at an empty grid. The "click blocked on screen 3" check had the same mistake, so its pass didn't prove anything | The script now uses the controller's current grid (`c.grid`) for every check | All 21 checks pass |
+| 3 | Part 2: this log | The hand-worked metrics tests were labelled "part 2" in 5.1, 5.4 and 5.5, but they were written for part 1. Part 2 is storing the results | They were added after part 1 was first written up, and were labelled as the next part instead of the part they belong to | Relabelled as part 1 everywhere, before part 2 was written up | Each part's tests are under the right part |
+| 4 | Part 3: `tests/test_controller.py` (from iteration 1) | After the rule 1 message change, `test_rule1_clicks_during_visualisation_are_rejected_with_message` failed for screen 3 | The test was written in iteration 1, when screens 2 and 3 were planned to share one message. It still expected "Stop the visualisation to edit the grid" on screen 3 | The test now expects the screen 3 message on screen 3. `test_rule1_applies_even_outside_the_grid` only checked screen 2, so it now checks both screens, each with its own message | Both tests pass, and now cover both messages |
+| 5 | Part 3: `tests/test_results_screen.py` | A new test, "View Results pauses playback", failed: the replay was still playing afterwards | The test pressed Play on the last step and then View Results. Play on the last step starts again from step 1, so it was no longer the last step and View Results correctly did nothing. The replay also stops by itself on the last step, so it can't be playing on the last step | The test was replaced by one that checks this: after Play on the last step, View Results is hidden, pressing it does nothing, and the replay carries on. The `pause()` in `viewResults()` was kept as a safeguard, but no test can reach it | 25 tests pass |
+| 6 | Part 3: real-window check | "Grid kept after Back to Editor" failed, although the A* results afterwards matched the paper grid | Resize makes a new `Grid`. The check script still held the grid from before the resize, so it was looking at an empty grid. The "click blocked on screen 3" check had the same mistake, so its pass didn't prove anything | The script now uses the controller's current grid (`c.grid`) for every check | All 21 checks pass |
+| 7 | Evidence: screenshots of the test runs | In the first screenshot of the screen 3 tests, the command had scrolled off the top and a line wrapped. In the screenshot of the three iteration 5 test files, the command wrapped onto a second line, which scrolled off the top | The console windows were too short and too narrow for the output | Both were taken again with wider, taller windows | The command and every line of output are in each screenshot |
+| 8 | Evidence: screenshot of the full test suite | Twice the screenshot script stopped with "window not found", and left two console windows open | While a program runs, Windows adds the command to the console's title. The script looks for the exact title, and only waits 20 seconds; the full suite takes about 27 seconds, so the title didn't match until it was too late | The two windows were closed, and a copy of the script that waits up to 60 seconds was used | The full suite is in the screenshot |
+
+**Problems 1, 3, 7 and 8 were in the write-up and the evidence**, not in the program. Problem 4 was an iteration 1 test that no longer matched a deliberate change. Problems 5 and 6 were mistakes in the new test and check scripts: in both, the program was right and the test was wrong. No problems were found in the program itself in iteration 5.
 
 ### 5.4 Testing
+
+**Summary of the main tests.** Each row is checked by an automated test (details in the tables below), and the part 3 rows were also checked in the real window by clicking the actual buttons.
+
+| Part | What is tested | Test data (input) | Expected outcome | Actual outcome | Pass / Fail |
+|---|---|---|---|---|---|
+| 1 | Metrics on a grid worked out by hand | The 5×5 hand-worked grid below, with two weighted cells on the only route | Path 5 nodes, cost 12; nodes visited: BFS 14, Dijkstra's 14, A* 13 | As expected, and every node expanded in the hand-worked order | Pass |
+| 1 | Metrics with no path | The same grid with (2, 2) made a wall | Path length 0, cost 0; 10 nodes visited by each | As expected | Pass |
+| 1 | Metrics on the paper grid | The paper grid from iterations 3 and 4 | BFS 10, 4, 11; Dijkstra's 11, 6, 5; A* 7, 6, 5 | As expected | Pass |
+| 1 | Time | Each algorithm 20 times on the hand-worked grid | `timeElapsed` 0 or more, in milliseconds | Always 0 or more; fractions of a millisecond | Pass |
+| 2 | Two algorithms stored | Run BFS, then A*, on the paper grid | Two entries: BFS (10, 4, 11) and A* (7, 6, 5) | As expected | Pass |
+| 2 | Same algorithm again | Run A* a second time | Still two entries; A*'s replaced | As expected | Pass |
+| 2 | Editing clears | After the two runs, place one wall | `comparisonResults` empty | Empty | Pass |
+| 2 | Clicks that don't edit | A click outside the grid, on the start, on the end, or on screen 2 | Results kept | Kept | Pass |
+| 3 | View Results only on the last step | Dijkstra's on the paper grid, stepped through | Hidden on steps 1 to 10, shown on step 11; still on screen 2 until it is pressed | As expected; Step Back hid it again | Pass |
+| 3 | Summary line | View Results after Dijkstra's | "Dijkstra's: 11 steps taken · Path length 6 · Path cost 5" | As expected | Pass |
+| 3 | Summary with no path | End walled in, BFS | "BFS: 18 steps taken · No path found" | As expected | Pass |
+| 3 | Comparison table | Only Dijkstra's run | Rows BFS, Dijkstra's, A*; Dijkstra's (11, 6, 5) and the other two dashes | As expected | Pass |
+| 3 | Back to Editor keeps everything | Back to Editor, then A* | Grid unchanged; on screen 3, Dijkstra's (11, 6, 5) and A* (7, 6, 5) filled | As expected | Pass |
+| 3 | Clicks on screen 3 | Click cell (4, 4) on screen 3 | Cell unchanged; "Press Back to Editor to edit the grid" | As expected | Pass |
+
+**The test runs.** The full suite, then the three iteration 5 test files, then the screen 3 tests listed one by one.
+
+<img src="screenshots/iteration%205/tests_full_suite.png" width="700">
+
+<img src="screenshots/iteration%205/tests_iteration5_files.png" width="700">
+
+<img src="screenshots/iteration%205/tests_results_screen_verbose.png" width="700">
 
 **Automated tests: 946, all passing** (`py -m pytest`), including 29 in `tests/test_metrics.py`, 23 in `tests/test_comparison.py` and 25 in `tests/test_results_screen.py`.
 
@@ -1838,7 +1969,7 @@ The one not caught can't be caught by any test, because it doesn't change what t
 
 ### 5.5 Evidence
 
-All screenshots are in `screenshots/iteration 5/`. There are none for part 2, as nothing on screen showed `comparisonResults` until part 3; the tests in 5.4 are the evidence.
+All screenshots are in `screenshots/iteration 5/`. The code screenshots are in 5.2 and the test-run screenshots in 5.4; this section has the program's output. There are none for part 2, as nothing on screen showed `comparisonResults` until part 3; the tests in 5.4 are the evidence.
 
 **Metrics in the terminal (part 1).** Every row matches the expected values.
 - **The hand-worked grid:** all three cross both weighted cells, with a path of 5 nodes costing 12. A* visits 13 nodes, against 14 for the other two.
