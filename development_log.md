@@ -33,8 +33,9 @@
   - [4.3 Design change: AStar inherits from Dijkstra's](#43-design-change-astar-inherits-from-dijkstras)
   - [4.4 Problems found and fixed](#44-problems-found-and-fixed)
   - [4.5 Testing](#45-testing)
-  - [4.6 Evidence](#46-evidence)
-  - [4.7 Still to do](#47-still-to-do)
+  - [4.6 Wrap-up tests](#46-wrap-up-tests)
+  - [4.7 Evidence](#47-evidence)
+  - [4.8 Still to do](#48-still-to-do)
 
 ---
 
@@ -1129,7 +1130,8 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
 | 2 | Design change: `AStar` now inherits from `Dijkstra` instead of straight from `Algorithm`. `Dijkstra` has a `heuristic` method that returns 0 and uses f = g + h as the priority; `AStar` only overrides `heuristic` (see 4.3) | `algorithms.py`, `tests/test_heuristic.py` | ae2e396 |
 | 4 | Queue snapshot for A*: entries are `(node, g, h, f)` with all three filled in; an entry is out of date if its node has been expanded or its priority is higher than g + h. Already done by the design change, so only a comment changed in the code; the rest is new tests, a terminal script and a screenshot | `algorithms.py`, `tests/test_astar_snapshot.py`, `tests/terminal_astar_snapshot.py`, `screenshots/iteration 4/` | 437afdf |
 | 5 | A* tested before the GUI: the paper grid against the hand trace, T7 in the terminal, never more nodes expanded than Dijkstra's, f = g at the end node, no path, no duplicates. No code change was needed, only new tests, two terminal scripts and two screenshots | `tests/test_astar.py`, `tests/terminal_astar_paper_grid.py`, `tests/terminal_t7.py`, `screenshots/iteration 4/` | f7552dc |
-| 6 | GUI: A* added to the algorithm dropdown, so the panel's h and f columns fill in by themselves; a key above the panel's table explains g, h and f | `controller.py`, `visualiser.py`, `tests/test_astar_gui.py`, `tests/test_algorithm_menu.py`, `tests/test_state_panel.py`, `screenshots/iteration 4/` | not yet committed |
+| 6 | GUI: A* added to the algorithm dropdown, so the panel's h and f columns fill in by themselves; a key above the panel's table explains g, h and f | `controller.py`, `visualiser.py`, `tests/test_astar_gui.py`, `tests/test_algorithm_menu.py`, `tests/test_state_panel.py`, `screenshots/iteration 4/` | c2c57e1 |
+| 7 | Wrap-up: T7, T8 and T9 (with A*) run in the real window. T8 failed, and a further test on mazes with dead ends shows why | `tests/test_t8_maze.py`, `tests/terminal_t8.py`, `screenshots/iteration 4/`, `development_log.md` | not yet committed |
 
 ### 4.2 How the main parts work
 
@@ -1155,7 +1157,7 @@ The same three screenshots for BFS: [on the way forward](screenshots/iteration%2
   - **Out-of-date entries.** An entry is left out if its node has already been expanded, or if its priority is higher than that node's current g + h. The rest are sorted, with ties in push order, and the first 20 are shown. `queueSize` counts the entries left after the out-of-date ones are removed.
   - **No code change was needed.** The design change in 4.3 had already made `validEntries` compare with `self.f(node)`, which is g + h, and made `recordQueueStep` record the real h and f. Only the comment in `validEntries` was changed, to say "g + h" as the plan does.
   - **Why this matters more for A* than for Dijkstra's.** With Dijkstra's, a node's cost could never improve after it was first pushed, because every way into a cell costs the same and nodes come out in order of g. So out-of-date entries only appeared in the tests where they were pushed on purpose. A* takes nodes out in order of f, not g, so it can reach a node first by a dearer route and later find a cheaper one. This happened in 47 of 200 random grids that were tried.
-  - **A small example.** On a 5×5 grid with start (1, 3), end (2, 2), a wall at (2, 3) and a weight at (1, 2), node (1, 1) is first found through the weight at step 6, with g = 6, h = 2, f = 8. At step 9 it is found again through (0, 1), with g = 4, f = 6. The heap now holds both entries, but the snapshot shows (1, 1) once, with the new values, and `queueSize` is 5 although the heap holds 6 (see 4.6).
+  - **A small example.** On a 5×5 grid with start (1, 3), end (2, 2), a wall at (2, 3) and a weight at (1, 2), node (1, 1) is first found through the weight at step 6, with g = 6, h = 2, f = 8. At step 9 it is found again through (0, 1), with g = 4, f = 6. The heap now holds both entries, but the snapshot shows (1, 1) once, with the new values, and `queueSize` is 5 although the heap holds 6 (see 4.7).
 - **Why A* never expands more nodes than Dijkstra's (part 5).** Let C be the cost of the cheapest path.
   - Dijkstra's takes nodes out in order of g, so it expands every reachable node with g less than C before it reaches the end.
   - A* only expands a node if its f = g + h is at most C. The Manhattan distance never overestimates, and it is only 0 at the end itself, so every other node A* expands has g less than C.
@@ -1241,13 +1243,13 @@ class AStar(Dijkstra):
 
 **Checking nothing broke.** All 137 Dijkstra's tests from iteration 3 passed unchanged after the change, including the hand trace of the paper grid, so Dijkstra's still behaves exactly as before.
 
-**Figure 5 needs updating** (see 4.7): the arrow from `AStar` should go to `Dijkstra` instead of `Algorithm`, and `Dijkstra` should show `heuristic()` (returning 0) and `heuristicMap`. Section 6's sentence should also say that AStar inherits from Dijkstra's.
+**Figure 5 needs updating** (see 4.8): the arrow from `AStar` should go to `Dijkstra` instead of `Algorithm`, and `Dijkstra` should show `heuristic()` (returning 0) and `heuristicMap`. Section 6's sentence should also say that AStar inherits from Dijkstra's.
 
 ### 4.4 Problems found and fixed
 
 | # | Where | What happened | Why | Change | Result |
 |---|---|---|---|---|---|
-| 1 | Data dictionary (design) | The data type of `heuristicMap` was given as `Dictionary<Node, Float>` | Manhattan distances on the grid are always whole numbers, and unlike `costArray` they never need to be infinity, so a float is never stored | The type should be `Dictionary<Node, Integer>`, so the data dictionary matches what the code stores. A test checks that h is an `int` | The design document still needs changing (see 4.7) |
+| 1 | Data dictionary (design) | The data type of `heuristicMap` was given as `Dictionary<Node, Float>` | Manhattan distances on the grid are always whole numbers, and unlike `costArray` they never need to be infinity, so a float is never stored | The type should be `Dictionary<Node, Integer>`, so the data dictionary matches what the code stores. A test checks that h is an `int` | The design document still needs changing (see 4.8) |
 | 2 | Design change: 5 Dijkstra's tests on `validEntries` | **Failed**: `AttributeError: 'Dijkstra' object has no attribute 'end'` | `self.end` was only set inside `run`, but these tests fill in `expanded` and `cost` by hand and call `validEntries` on a `Dijkstra` that has never been run. `validEntries` now calls `self.f(node)`, which needs `self.end` | `__init__` sets `self.end = None`, so the attribute always exists. Dijkstra's `heuristic` never uses `end`, so `None` is fine there | All 137 Dijkstra's tests pass |
 | 3 | Part 2 evidence: terminal screenshot | A thin strip of whatever was behind the console appeared down the right-hand edge | `GetWindowRect` includes the invisible border Windows 11 puts round a window for resizing, so the area grabbed was a little bigger than the window | The area is taken from the window's visible frame instead (`DwmGetWindowAttribute` with `DWMWA_EXTENDED_FRAME_BOUNDS`) | Only the console is in the screenshot |
 | 4 | Part 4 evidence: terminal screenshot | The console window was taller than the space above the taskbar and ran off the left edge of the screen, so part of the output was cut off | The window opens wherever Windows places it, and the output needed 38 lines | The window is moved to the top left of the screen before the screenshot | All of the output is in the screenshot |
@@ -1317,7 +1319,7 @@ dwmapi.DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, ctypes.byref(fra
 
 ### 4.5 Testing
 
-**Automated tests: 859, all passing** (`py -m pytest`), including 82 in `tests/test_heuristic.py`, 57 in `tests/test_astar_snapshot.py`, 154 in `tests/test_astar.py` and 17 in `tests/test_astar_gui.py`.
+**Automated tests: 868, all passing** (`py -m pytest`), including 82 in `tests/test_heuristic.py`, 57 in `tests/test_astar_snapshot.py`, 154 in `tests/test_astar.py`, 17 in `tests/test_astar_gui.py` and 9 in `tests/test_t8_maze.py`.
 
 **The heuristic (15 tests).** The three asked for in the plan are the first three in the table.
 
@@ -1349,7 +1351,7 @@ dwmapi.DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, ctypes.byref(fra
 | Dijkstra's snapshot | h is still 0 and f = g |
 | End moved | After running, moving the end and running again, every stored h is the distance to the new end |
 
-**In the terminal.** `py tests/terminal_heuristic.py` runs the three checks from the plan on an 8×6 grid with the end at (2, 2) and prints PASS or FAIL for each. It then prints h for every node, so the pattern can be checked by eye: h goes up by 1 for each step away from the end, in any direction, and walls would make no difference. All three checks pass (see 4.6).
+**In the terminal.** `py tests/terminal_heuristic.py` runs the three checks from the plan on an 8×6 grid with the end at (2, 2) and prints PASS or FAIL for each. It then prints h for every node, so the pattern can be checked by eye: h goes up by 1 for each step away from the end, in any direction, and walls would make no difference. All three checks pass (see 4.7).
 
 **Checking the tests against broken versions.** The tests were run against copies of the heuristic, each with one line broken. Every one was caught.
 
@@ -1387,7 +1389,7 @@ The same was done for the design change, running the whole test suite each time.
 | Extra dearer copies | With a copy of every entry pushed 10 more, or 1 more, every snapshot, `queueSize` and path match a normal run (10 random grids each) |
 | Capped at 20 | On a 40×40 grid the queue grows past 20, but the snapshot never holds more than 20 |
 
-**In the terminal.** `py tests/terminal_astar_snapshot.py` runs A* on the small grid and prints, for steps 6 and 9, the raw heap with out-of-date entries marked, then the snapshot that is shown, with PASS next to each entry where f = g + h (see 4.6).
+**In the terminal.** `py tests/terminal_astar_snapshot.py` runs A* on the small grid and prints, for steps 6 and 9, the raw heap with out-of-date entries marked, then the snapshot that is shown, with PASS next to each entry where f = g + h (see 4.7).
 
 The snapshot tests were also run against broken versions of the code. Every one was caught.
 
@@ -1431,7 +1433,7 @@ S.5.....    ....#...    S...5...    ..5..5..    S.......
 
 **In the terminal.**
 - `py tests/terminal_astar_paper_grid.py` prints each step of A* on the paper grid in the same form as the hand trace, with "MATCHES the hand trace" under each step, then the path, its cost and the number of nodes expanded. It ends with PASS.
-- `py tests/terminal_t7.py` runs A* and Dijkstra's on the 5 T7 grids and draws both paths on each grid. A table gives each algorithm's cost, moves and nodes expanded, and whether the routes are the same. Every grid passes, and it ends with "T7 PASS" (see 4.6).
+- `py tests/terminal_t7.py` runs A* and Dijkstra's on the 5 T7 grids and draws both paths on each grid. A table gives each algorithm's cost, moves and nodes expanded, and whether the routes are the same. Every grid passes, and it ends with "T7 PASS" (see 4.7).
 
 The part 5 tests were also run against broken versions of the code. Every one was caught, the second only after the test for problem 8 was added.
 
@@ -1483,7 +1485,48 @@ The part 5 tests were also run against broken versions of the code. Every one wa
 
 The iteration 2 checks (36), the dropdown checks (10), the state panel checks (8) and the iteration 3 wrap-up (7) were all run again and still pass.
 
-### 4.6 Evidence
+**T8 and the mazes (9 tests, part 7).** In `tests/test_t8_maze.py`. These record the T8 finding in 4.6 so it can be checked again later.
+
+| Test | Checks |
+|---|---|
+| Single corridor | The T8 maze has 127 open cells; every one has one or two open neighbours, and only the start and the end have one. So there are no branches and no dead ends |
+| T8 finding | BFS, Dijkstra's and A* all visit 127 nodes and find the same path of 126 moves |
+| Up to the end | With the end at three different places along the corridor, all three visit exactly the cells from the start to the end, and no more |
+| Dead-end mazes | 20 mazes with dead ends each have a path from corner to corner. On every one, A* visits no more nodes than Dijkstra's and BFS, which visit the same number. In total BFS and Dijkstra's visit 1,730 and A* 1,532. A* visits fewer on 19 of the 20; maze 18 is the exception |
+| Maze 5 | BFS 96, Dijkstra's 96, A* 71 |
+
+### 4.6 Wrap-up tests
+
+**Test plan results.** All run in the real window, drawing the grids by clicking the canvas and using the actual buttons and the algorithm dropdown. Grid positions are (x, y).
+
+| No. | Test description / purpose | Test data (input) | Expected outcome | SC | Actual outcome | Pass / Fail |
+|---|---|---|---|---|---|---|
+| T7 | A*'s path costs the same as Dijkstra's | The 5 T7 grids from part 5 (8×6, with walls and weighted cells; see 4.5), each run with Dijkstra's and then A* | A*'s path cost equals Dijkstra's every time; the route itself can differ where there are ties | – | Costs equal on all 5: A 16 and 16, B 13 and 13, C 16 and 16, D 16 and 16, E 14 and 14. A* visited fewer nodes on every grid (36 against 41, 32 against 37, 23 against 32, 24 against 33, 35 against 41). On grid E the routes differ: A* crosses the row of weights at x = 4, Dijkstra's at x = 5. Also passed in the terminal in part 5 | Pass |
+| T8 | A* visits fewer nodes than BFS and Dijkstra's in a maze | 15×15 maze with a single narrow corridor, one cell wide, winding left and right down the grid (every odd row is a wall with one gap, at alternate ends). Start (0, 0), end (0, 14). Run with BFS, Dijkstra's and A* | A* visits fewer nodes than BFS and Dijkstra's | – | All three: "Nodes visited: 127", "Step 127 of 127", the same path of 126 moves, costing 126. 127 is every open cell in the maze. A* did **not** visit fewer nodes | **Fail** |
+| T9 (A*) | Walled-in start, now with A* | 20×20; start (5,10) with walls on all four sides; end (15,10); A* chosen; Run, then Play | Empty path, a "no path found" message, no crash or hang | – | Status "Finished – no path found", "Step 1 of 1", "Frontier size: 0", empty path, empty internal state panel. Play did nothing (no timer started). No crash or hang | Pass |
+| T11 | *Not run yet: the test plan row is needed* | | | | | |
+
+**Why T8 failed.** The program is working correctly; the expected outcome was wrong for this kind of maze.
+- **There is only one way through.** In a single corridor with no branches, the only path from the start to the end goes through every cell between them. Any algorithm that finds the path has to visit all of those cells, so none of them can visit fewer than the others.
+- **The heuristic has nothing to choose between.** A* saves work by using h to put off nodes that lead away from the end. In the corridor, each node has only one unvisited neighbour, so the queue never holds more than one node (`Frontier size` is 0 or 1 at every step). There is never a second option for A* to put off.
+- **The heuristic is often wrong here, but it doesn't matter.** Half the corridor runs away from the end (for example, the top row runs to x = 14 while the end is at x = 0), so h goes up as A* moves along it. A* still has to follow it, because it is the only way.
+- **BFS and Dijkstra's behave the same too.** There are no weights, so every move costs 1, and with only one way through all three take the nodes in exactly the same order.
+- **The tests confirm it** for other positions of the end: wherever the end is along the corridor, all three visit exactly the cells from the start to the end (4.5).
+
+**Further test: where A* does save work.** To see what makes the difference, the three algorithms were also run on 20 mazes with dead ends (15×15, corner to corner), made by a random depth-first search. These still have only one route between any two cells, but there are many wrong turns.
+- A* visited no more nodes than BFS and Dijkstra's on any of them, and fewer on 19 of the 20. In total: BFS 1,730, Dijkstra's 1,730, A* 1,532, about 11% fewer.
+- The biggest saving was maze 5: 96 nodes for Dijkstra's against 71 for A*, 26% fewer, with the same path costing 60. The screenshots in 4.7 show Dijkstra's exploring the dead ends along the top and right of the maze, which A* mostly skips because they lead away from the end.
+- Maze 18 had no saving at all (45, 45, 45). All three visited only the 45 cells on the path itself: none of them went into a dead end before reaching the end, so there was nothing for A* to save. For these algorithms, it behaves like the single corridor.
+- On an open 20×20 grid, A* visited 16 nodes against 251 for Dijkstra's (part 5).
+
+**What this means for the evaluation.** A* only visits fewer nodes when there are choices, and some of them lead away from the end, so the heuristic can rule them out. The more open the grid, the bigger the saving: about 94% on an open grid, about 11% on mazes with dead ends, and none at all in a single corridor. T8's expected outcome assumed A* is always faster in a maze, which is not true. A better version of T8 would use a maze with dead ends or a more open grid, and expect A* to visit **no more** nodes than the others, and fewer when there are wrong turns.
+
+**Notes:**
+- **T7 test data** is the same 5 grids used in the terminal in part 5, drawn by clicking the canvas this time.
+- **T9 with A*** used the same grid as in iterations 2 and 3.
+- **Other checks run at the same time.** The 36 iteration 2 checks, the 10 dropdown checks, the 8 state panel checks, the 7 iteration 3 wrap-up checks and the 16 A* GUI checks from part 6 were all run in the real window again, and all passed. The automated suite has 868 tests, all passing.
+
+### 4.7 Evidence
 
 All screenshots are in `screenshots/iteration 4/`.
 
@@ -1513,8 +1556,36 @@ All screenshots are in `screenshots/iteration 4/`.
 |---|---|
 | <img src="screenshots/iteration%204/astar_paper_grid_step3_panel_with_key.png" width="400"> | <img src="screenshots/iteration%204/astar_paper_grid_finished.png" width="400"> |
 
-### 4.7 Still to do
+**T7 in the real window: grid E with Dijkstra's and with A*.** The two routes are different but both cost 14. A* crosses the row of weights one cell earlier, at x = 4, and visits 35 nodes against 41.
+
+| Dijkstra's (cost 14, 41 visited) | A* (cost 14, 35 visited) |
+|---|---|
+| <img src="screenshots/iteration%204/T7_grid_E_dijkstras.png" width="400"> | <img src="screenshots/iteration%204/T7_grid_E_astar.png" width="400"> |
+
+**T8: the single-corridor maze (failed).** The whole corridor is the path (yellow), so every open cell is visited. Below it are the "Live metrics" bars from the three finished runs, one under the other: BFS, Dijkstra's and A* all visited 127 nodes.
+
+<img src="screenshots/iteration%204/T8_astar_corridor_finished.png" width="400">
+
+<img src="screenshots/iteration%204/T8_metrics_bfs_dijkstras_astar.png" width="600">
+
+**T8 in the terminal, with the further test.** The corridor maze gives 127 for all three. Below it, the 20 mazes with dead ends: A* visits fewer on 19 of them, and 11% fewer in total.
+
+<img src="screenshots/iteration%204/T8_terminal_corridor_and_dead_end_mazes.png" width="650">
+
+**Further test: maze 5, with dead ends.** Dijkstra's (left) visits 96 nodes, going into the dead ends along the top and down the right. A* (right) visits 71 and mostly skips them, because they lead away from the end. Both find the same path, costing 60.
+
+| Dijkstra's (96 visited) | A* (71 visited) |
+|---|---|
+| <img src="screenshots/iteration%204/maze5_dead_ends_dijkstras.png" width="400"> | <img src="screenshots/iteration%204/maze5_dead_ends_astar.png" width="400"> |
+
+**T9 with A*: walled-in start.**
+
+<img src="screenshots/iteration%204/T9_astar_walled_in_start.png" width="300">
+
+### 4.8 Still to do
 
 - **Change the data type of `heuristicMap`** in the data dictionary from `Dictionary<Node, Float>` to `Dictionary<Node, Integer>` (problem 1 in 4.4).
 - **Update Figure 5** (the class diagram) in the design: move the inheritance arrow from `AStar` so it goes to `Dijkstra` instead of `Algorithm`, and add `heuristic()` and `heuristicMap` to `Dijkstra`. Change the sentence in section 6 to match (see 4.3).
 - ~~Add A* to the algorithm dropdown.~~ Done in part 6.
+- Run T11 once its test plan row is added.
+- Use the T8 finding in the evaluation (see 4.6), and consider changing T8's test data or expected outcome in the test plan.
