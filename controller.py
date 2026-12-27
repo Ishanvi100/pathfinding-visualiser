@@ -2,6 +2,7 @@ import os
 
 from algorithms import BFS, AStar, Dijkstra
 from grid import Grid
+from maze import MazeGenerator
 from metrics import Metrics
 
 MODES = ["wall", "weight", "start", "end"]
@@ -20,6 +21,7 @@ EDIT_BLOCKED_MESSAGE = "Stop the visualisation to edit the grid"
 RESULTS_EDIT_BLOCKED_MESSAGE = "Press Back to Editor to edit the grid"
 SIZE_NOT_A_NUMBER_MESSAGE = "Width and height must be whole numbers"
 
+MAZE_READY_MESSAGE = "Random maze ready: choose an algorithm and press Run"
 EXPORT_FAILED_MESSAGE = "Could not save the file. Close it if it is open in another program, such as Excel, and try again."
 
 RUNNING = "Running…"
@@ -41,6 +43,8 @@ class Controller:
         self.visualiser.canvas.bind("<Button-1>", self.handleGridClick)
         self.visualiser.modeVar.trace_add("write", self.handleModeChange)
         self.visualiser.clearButton.config(command=self.clearGrid)
+        self.visualiser.mazeButton.config(command=self.randomMaze)
+        self.mazeGenerator = MazeGenerator()
         self.visualiser.resizeButton.config(command=self.resizeGrid)
         self.visualiser.runButton.config(command=self.runAlgorithm)
         self.visualiser.setAlgorithmChoices(list(ALGORITHMS))
@@ -194,6 +198,16 @@ class Controller:
         self.clearComparison()
         self.visualiser.redrawAll()
         self.showPrompt()
+
+    def randomMaze(self):
+        # Screen 1: replace the whole grid with a new random maze, with the start
+        # and end already placed in opposite corners.
+        if self.currentScreen != EDITING_SCREEN:
+            return
+        self.mazeGenerator.generate(self.grid)
+        self.clearComparison()  # A5: the grid has changed, so old results no longer apply
+        self.visualiser.redrawAll()
+        self.showMessage(MAZE_READY_MESSAGE)
 
     def resizeGrid(self):
         try:

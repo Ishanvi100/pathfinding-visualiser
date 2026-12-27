@@ -42,6 +42,7 @@
   - [5.3 Problems found and fixed](#53-problems-found-and-fixed)
   - [5.4 Testing](#54-testing)
   - [5.5 Evidence](#55-evidence)
+  - [5.6 Still to do](#56-still-to-do)
 
 ---
 
@@ -1600,9 +1601,9 @@ All screenshots are in `screenshots/iteration 4/`.
 ## Iteration 5: metrics (in progress)
 
 **Started:** Sunday 27 December 2026
-**Aim:** Work out metrics after each run, store them, and show them on a results screen (screen 3) to compare the algorithms.
+**Aim:** Work out metrics after each run, store them, and show them on a results screen (screen 3) to compare the algorithms. Then export the comparison to a CSV file, lay screen 3 out as in Figure 3, and add the Random Maze button from Section 2.1.
 
-**What iteration 5 is about, in short.** By the end of iteration 4 the program could run BFS, Dijkstra's and A* and replay them step by step. Nothing stayed afterwards, though: the live metrics disappeared when the user pressed Stop, so there was no way to put the three algorithms side by side. Iteration 5 adds that in four parts, each building on the one before:
+**What iteration 5 is about, in short.** By the end of iteration 4 the program could run BFS, Dijkstra's and A* and replay them step by step. Nothing stayed afterwards, though: the live metrics disappeared when the user pressed Stop, so there was no way to put the three algorithms side by side. Iteration 5 adds that in four parts, each building on the one before, and then a fifth, the random maze from Section 2.1:
 
 | Part | What it adds | Main file |
 |---|---|---|
@@ -1610,6 +1611,7 @@ All screenshots are in `screenshots/iteration 4/`.
 | 2 | A dictionary in the controller, `comparisonResults`, that keeps the `Metrics` of each algorithm run on the current grid, and is emptied when the grid is edited | `controller.py` |
 | 3 | Screen 3, Results and Comparison, which shows the run's summary, the final grid with the path, and a table comparing every algorithm run on this grid | `visualiser.py`, `controller.py` |
 | 4 | An Export Metrics button on screen 3 that saves the comparison table as a CSV file, written by `Metrics.exportCSV()`. Screen 3 is laid out as in Figure 3, with a button panel under the table, and a Try Another Grid button is added. The status bar now wraps long messages | `metrics.py`, `visualiser.py`, `controller.py` |
+| 5 | A Random Maze button on screen 1 that builds a maze by recursive backtracking, using a stack. Every maze it makes can be solved | `maze.py`, `visualiser.py`, `controller.py` |
 
 **What now happens when the user runs an algorithm:**
 1. **Run** is pressed. The controller calls `Metrics.measure`, which runs the algorithm, times it, and returns the steps, the path and a `Metrics` object (part 1).
@@ -1620,6 +1622,7 @@ All screenshots are in `screenshots/iteration 4/`.
 6. **Editing the grid** empties `comparisonResults`, because the stored results were for the old grid (part 2).
 7. **Export Metrics** on screen 3 saves the comparison table as a CSV file, in a place the user chooses (part 4).
 8. **Try Another Grid** on screen 3 returns to screen 1 with a blank grid of the same size and `comparisonResults` emptied, to start a new comparison (part 4).
+9. **Random Maze** on screen 1 replaces the grid with a new maze, with the start and end already placed, so Run can be pressed straight away (part 5).
 
 How the three screens now connect:
 
@@ -1641,9 +1644,10 @@ How the three screens now connect:
 | 1 | Metrics tested on a small grid worked out by hand: path cost with weighted cells on the path, length and cost 0 with no path, `nodesVisited` equal to the number of steps, and `timeElapsed` 0 or more | `tests/test_metrics.py`, `tests/terminal_metrics.py`, `screenshots/iteration 5/` | 23ff33f |
 | 2 | Storing results for comparison: after each run, that algorithm's `Metrics` is stored in `comparisonResults`, keyed by its name; running it again replaces the entry; editing the grid empties the dictionary (decision table 9.1, A5) | `controller.py`, `tests/test_comparison.py` | 3fa58da |
 | 3 | Screen 3, Results and Comparison: a View Results button on the last step of the replay; a summary line; the final grid with the path; a comparison table with one row per algorithm and dashes for those not run; Back to Editor, which keeps the grid and the stored results | `visualiser.py`, `controller.py`, `tests/test_results_screen.py`, `tests/test_controller.py`, `screenshots/iteration 5/` | 9125a21 |
-| 4 | Export Metrics (SC9): a button on screen 3, at the top of the button panel, that saves the comparison table to a CSV file chosen in a save dialog. `Metrics.exportCSV()` writes the header row from Section 10, then one row per algorithm run on the current grid. Cancelling does nothing; a file that can't be written, for example because it is open in Excel, shows a message instead of crashing | `metrics.py`, `visualiser.py`, `controller.py`, `tests/test_export.py`, `screenshots/iteration 5/` | not yet committed |
-| 4 | Screen 3 laid out as in Figure 3: the summary line across the top, the grid on the left, and on the right the comparison table with a button panel under it (Export Metrics, Try Another Grid, Back to Editor). Try Another Grid is new: it clears the grid and the stored results and returns to the editor. T17 tested | `visualiser.py`, `controller.py`, `tests/test_results_screen.py`, `tests/test_export.py`, `screenshots/iteration 5/` | not yet committed |
-| 4 | The status bar wraps a long message onto more lines, instead of making the window wider | `visualiser.py`, `tests/test_status_wrap.py`, `screenshots/iteration 5/` | not yet committed |
+| 4 | Export Metrics (SC9): a button on screen 3, at the top of the button panel, that saves the comparison table to a CSV file chosen in a save dialog. `Metrics.exportCSV()` writes the header row from Section 10, then one row per algorithm run on the current grid. Cancelling does nothing; a file that can't be written, for example because it is open in Excel, shows a message instead of crashing | `metrics.py`, `visualiser.py`, `controller.py`, `tests/test_export.py`, `screenshots/iteration 5/` | 60bd38b |
+| 4 | Screen 3 laid out as in Figure 3: the summary line across the top, the grid on the left, and on the right the comparison table with a button panel under it (Export Metrics, Try Another Grid, Back to Editor). Try Another Grid is new: it clears the grid and the stored results and returns to the editor. T17 tested | `visualiser.py`, `controller.py`, `tests/test_results_screen.py`, `tests/test_export.py`, `screenshots/iteration 5/` | 60bd38b |
+| 4 | The status bar wraps a long message onto more lines, instead of making the window wider | `visualiser.py`, `tests/test_status_wrap.py`, `screenshots/iteration 5/` | 60bd38b |
+| 5 | Random Maze (Section 2.1): a `MazeGenerator` class that builds a maze by recursive backtracking with a stack, and a Random Maze button next to Clear Grid. Every maze can be solved; on an even grid size the last row and column stay walls; the start and end are placed in opposite corners. T20 run | `maze.py`, `visualiser.py`, `controller.py`, `tests/test_maze.py`, `tests/terminal_t20.py`, `screenshots/iteration 5/` | not yet committed |
 
 ### 5.2 How the main parts work
 
@@ -1889,6 +1893,134 @@ self.resultsSide.pack_forget()
 - **Line 490:** the wrap width is the label's width less that space. It is never allowed below 1, because a `wraplength` of 0 means "never wrap".
 - **Lines 491–492:** only changes the setting if it is different. Changing it can make the label resize again, so this stops it going round in a loop.
 
+**Random Maze (part 5).** Section 2.1 has a Random Maze button on screen 1, which "auto-generates an obstacle layout, useful for users who want to see algorithm behaviour quickly without manually placing walls". Section 4.1 puts it last in the build order, after the metrics, the comparison screen and the CSV export.
+
+- **Decision: a proper maze generator instead of random walls.** The simplest way would be to make each cell a wall at random. That often walls in the start or the end, so many layouts would have no path, which is why T20 allowed for "no path found". A maze generator called **recursive backtracking** was chosen instead:
+  - **every maze it makes can be solved.** Every room is joined to the maze by exactly one route, so there is always a path from the start to the end. T20's expected outcome changes to "a path is always found".
+  - **it uses a stack.** BFS uses a queue and Dijkstra's and A* use a priority queue, so this adds a third data structure, which is good for the write-up.
+  - **it was expected to take noticeably longer to build** than scattering random walls. Measured in the real window on the largest grid, 100 × 100, building the maze takes about 21–27 ms. The button takes about 0.8 seconds altogether, but almost all of that is redrawing the 10,000 cells, and Clear Grid takes the same time. So the wait the user sees is the redrawing, not the maze algorithm.
+  - **it works best on odd grid sizes** (see below).
+- **How it works.** The cells where x and y are both even are **rooms**. Every other cell starts as a wall.
+  1. Every cell becomes a wall, and the start and end are removed.
+  2. The top-left room, (0, 0), is opened, pushed onto the stack and marked as visited.
+  3. Look at the room on top of the stack. Find its neighbouring rooms, two cells away up, right, down or left, that are inside the grid and haven't been visited.
+  4. If there are any, pick one at random, open the wall cell between the two rooms and the new room, mark it as visited and push it onto the stack. The maze grows a corridor in that direction.
+  5. If there are none, the corridor has reached a dead end, so pop the room off the stack. This "backtracks" one room, to look for another way out from the room before.
+  6. Repeat from 3 until the stack is empty. By then every room has been visited.
+  7. Place the start in the top-left room and the end in the room in the far corner.
+- **Why it is always solvable.** A room is only opened from a room already in the maze, and the wall between them is opened at the same time, so every room is joined to the first one. A room is never opened twice, because it is in `visited`, so no loops are made. That means exactly one route between any two rooms. The tests check this by counting: with r rooms there are r − 1 openings between them, so exactly 2r − 1 open cells.
+- **Decision: a stack (a list), not Python recursion.** The method is called recursive backtracking because it is usually written as a function that calls itself for each new room. Written that way, Python keeps a frame for every room on the current route, and Python stops at 1,000 frames (its recursion limit). On a 99 × 99 grid the route gets up to 1,346 rooms deep. A recursive version was tried outside the program: it crashed with `RecursionError` on all 10 mazes at 99 × 99, and on none at 50 × 50. The program's version keeps the route in its own list, used as a stack (`append` to push, `pop` to pop, `[-1]` to look at the top), so its size is only limited by memory.
+- **Decision: even grid sizes.** Rooms are on even coordinates, so a maze fits a grid exactly when its size is odd: on 25 × 25 the rooms run from 0 to 24 and the maze fills the whole grid. Grids can be any size from 5 to 100, and the default is 20 × 20, so even sizes have to work too. On an even size the last row and column can't be rooms, so **they stay walls**, and the end goes in the last room, (18, 18) on 20 × 20.
+  - Other choices were thought about. Only allowing odd sizes would go against the 5 to 100 range in the design and the even default. Opening random gaps into the spare row and column would give some rooms two routes, so the maze would no longer have exactly one route between any two rooms.
+  - Leaving them as walls is simple, the maze can still always be solved, and it only loses one row and one column.
+- **Decision: where it lives.** The maze is built by a `MazeGenerator` class in its own file, `maze.py`, not by a `generateMaze` method on `Grid`. `Grid` stores the cells; making a maze is an algorithm, like BFS, with its own data (the stack and the visited set), so it gets its own class. It is also given its random number generator, so a test can pass one with a fixed seed and get the same maze every time. The controller holds one `MazeGenerator` and calls `generate(grid)` when the button is pressed.
+- **Decision: the start and end are placed by the maze.** The old start and end would usually be inside walls after a new maze, so the maze places them itself: the start in the top-left room and the end in the room in the far corner. Run can be pressed straight away, which T20 needs, and opposite corners give a long route.
+- **What else the button does.** Every cell becomes a wall or empty, so any weights are removed. `comparisonResults` is emptied (A5 from part 2: the grid has changed). The grid is redrawn and the status bar says "Random maze ready: choose an algorithm and press Run". The button is with the editing controls, so it only appears on screen 1, and `randomMaze()` also checks for screen 1, like `viewResults()` checks for screen 2.
+- **What it shows about the algorithms.** There is only one route through the maze, so BFS, Dijkstra's and A* all find the same path. The difference between them is how many nodes they visit on the way.
+- **The window on screen 1** is one button wider than before, because Random Maze sits next to Clear Grid in the row of editing controls.
+
+**The part 5 code.**
+
+*1. The maze generator:* `maze.py`.
+
+<img src="screenshots/iteration%205/code_maze_generator.png" width="750">
+
+- **Line 15, `DIRECTIONS`:** the four directions, two cells at a time, as rooms are two cells apart.
+- **Lines 18–21, `lastRoom`:** the highest even coordinate: size − 1 on an odd size, size − 2 on an even one, so the end is always on a room.
+- **Lines 27–29:** the random number generator, the stack (a list of nodes) and the visited set.
+- **Lines 33–37:** every cell becomes a wall, and the old start and end are removed.
+- **Lines 40–43:** the first room is opened and becomes the only thing on the stack and in `visited`.
+- **Line 45:** looks at the top of the stack without removing it.
+- **Lines 47–49:** a dead end: pop, which backtracks one room.
+- **Lines 50–55:** picks a random unvisited neighbour, opens the wall halfway between (line 51 works out its position) and the room itself, then marks it visited and pushes it.
+- **Lines 58–59:** the start and end, in opposite corners.
+- **Lines 61–70, `unvisitedRooms`:** the neighbouring rooms that are inside the grid and not yet visited.
+
+*2. The button's method:* `randomMaze` in `controller.py`.
+
+<img src="screenshots/iteration%205/code_random_maze.png" width="650">
+
+- **Lines 205–206:** only on screen 1.
+- **Line 207:** builds the new maze in the current grid, at its current size.
+- **Line 208:** empties `comparisonResults` (A5).
+- **Lines 209–210:** redraws every cell and shows the message.
+
+*3. Adding the button:* the other changes, in `controller.py` and `visualiser.py`.
+
+```python
+# controller.py: new import and message
+from maze import MazeGenerator
+MAZE_READY_MESSAGE = "Random maze ready: choose an algorithm and press Run"
+
+# controller.py, Controller.__init__
+# Before
+self.visualiser.clearButton.config(command=self.clearGrid)
+
+# After: the button calls randomMaze, and the controller keeps one MazeGenerator.
+# The tests can swap it for one with a fixed seed.
+self.visualiser.clearButton.config(command=self.clearGrid)
+self.visualiser.mazeButton.config(command=self.randomMaze)
+self.mazeGenerator = MazeGenerator()
+
+# visualiser.py, buildControls: the button, straight after Clear Grid
+self.mazeButton = tk.Button(controls, text="Random Maze")
+self.mazeButton.pack(side="left", padx=(5, 0))
+```
+
+**For the design document.** The text below is ready to go into the design, as asked (see 5.6).
+
+*Section 4.2, pseudocode for the maze generator.* Recursive backtracking was chosen because every maze it makes can be solved: every room is joined to the maze by exactly one route, so there is always a path from the start to the end. It also uses a stack, a different data structure from the queue in BFS and the priority queue in Dijkstra's and A*.
+
+```
+PROCEDURE generateMaze(grid)
+    FOR EACH node IN grid
+        node.cellType ← "wall"
+    ENDFOR
+    first ← grid.getNode(0, 0)
+    first.cellType ← "empty"
+    stack ← [first]
+    visited ← {first}
+    WHILE stack IS NOT EMPTY
+        current ← top of stack
+        choices ← the rooms two cells up, right, down or left of current
+                  that are inside the grid and not in visited
+        IF choices IS EMPTY THEN
+            POP stack                          // dead end: backtrack one room
+        ELSE
+            next ← a random room from choices
+            the cell halfway between current and next ← "empty"
+            next.cellType ← "empty"
+            ADD next TO visited
+            PUSH next ONTO stack
+        ENDIF
+    ENDWHILE
+    grid.setStart(0, 0)
+    grid.setEnd(lastRoom(grid.width), lastRoom(grid.height))
+ENDPROCEDURE
+
+FUNCTION lastRoom(size)
+    IF size IS ODD THEN
+        RETURN size - 1
+    ELSE
+        RETURN size - 2                        // on an even size the last row and column stay walls
+    ENDIF
+ENDFUNCTION
+```
+
+*Figure 5 notes.* Add a `MazeGenerator` class, with attributes `stack`, `visited` and `rng`, and methods `generate(grid)` and `unvisitedRooms(grid, room)`. The `Controller` has one (association), and it changes the `Grid`'s nodes.
+
+*Data dictionary.*
+
+| Variable | Data type | Description | Validation / range |
+|---|---|---|---|
+| stack | List of Node | The rooms on the current route, from the first room to the one being carved from. The top is the current room; popping it backtracks one room | Empty before and after `generate`; never holds more nodes than there are rooms |
+| visited | Set of Node | The rooms already joined to the maze, so that none is opened twice | Holds every room by the end |
+| rng | Random | The random number generator that picks the next room | A fixed seed can be given for testing |
+
+*Test plan.* T20: "Click Random Maze 10 times, run BFS each time." Expected outcome: **a path is always found**.
+
+*Section 2.1, Random Maze.* Builds a maze by recursive backtracking and places the start and end in opposite corners. Grids can be any size from 5 to 100; on an even size the last row and column stay walls.
+
 ### 5.3 Problems found and fixed
 
 | # | Where | What happened | Why | Change | Result |
@@ -1908,6 +2040,9 @@ self.resultsSide.pack_forget()
 | 13 | Part 4: `tests/test_results_screen.py` | After the layout change, 3 tests failed: after Back to Editor, the comparison panel was still reported as shown | The tests' `shown()` helper only checked whether the widget itself was packed. The comparison panel is now packed inside the right-hand column, and stays packed there when the column is hidden, so it always looked shown. The screen itself was right | `shown()` now checks the widget and every frame it sits in, and says it is shown only if all of them are packed | All the tests pass; the check is stricter than before |
 | 14 | Evidence: screenshot of the new screen 3 tests | The first try showed "no tests ran" and "file or directory not found: or" | The command picked out the new tests by name with `-k "t17 or ..."`. The screenshot script passes the command to the Windows console, which didn't understand the quotes, so pytest got the words separately | The whole screen 3 test file was run instead, in a taller window, which shows the new tests along with the old ones | All 33 tests are in the screenshot |
 | 15 | Part 4: the status bar (from iteration 1) | Showing the export error made the whole window wider, which moved the grid to the right | A Tkinter label asks for enough room to show its whole text on one line. The export error was the first message longer than the window | The status bar asks for a width of one character (`width=1`) and wraps its text at its real width (see 5.2) | The window stays the same width, and the message takes two lines |
+| 16 | Part 5: comment in `maze.py` | The comment above the start and end said the end goes in "the room furthest from it" | It goes in the room in the far corner, which isn't always the room furthest along the maze from the start | Changed to "the room in the far corner" | The comment matches the code |
+| 17 | Part 5: `tests/test_maze.py` | Two helper names, `paperGrid_like` and `paperGrid_and_run`, didn't follow the camelCase used everywhere else, and `paperGrid` was imported but never used | Written in a hurry when the tests were first drafted | Renamed (the first was replaced by a plain list, the second became `placeStartEndAndRun`) and the import removed, before anything was committed | The tests read like the rest |
+| 18 | Evidence: part 4 code screenshots | After the Random Maze changes, the part 4 code screenshots were taken again with new line numbers, and the numbers in 5.2 changed to match. Those screenshots had already been committed with part 4 (60bd38b), so this overwrote committed evidence | New lines had been added above that code (the Random Maze button and the maze generator in the controller), and it wasn't checked whether the screenshots were committed before replacing them | The committed screenshots were put back from git, and the line numbers in 5.2 changed back. Part 4's screenshots and line numbers show the code as it was when part 4 was committed, like part 3's | The committed evidence is unchanged |
 
 **Problem 11, the code change.**
 
@@ -1936,7 +2071,7 @@ Metrics.exportCSV(filename, self.comparisonResults, list(ALGORITHMS))
 self.exportButton = tk.Button(controls, text="Export Metrics")
 ```
 
-**Problems 1, 3, 7, 8, 12 and 14 were in the write-up and the evidence**, not in the program. Problem 4 was an iteration 1 test that no longer matched a deliberate change, and problem 13 was a test helper that no longer worked after a deliberate change. Problems 5, 6, 9 and 10 were mistakes in the new test and check scripts: in each, the program was right and the test or check was wrong. Problem 11 was the program not using the design's names, found before it was committed. Problem 15 was the one problem in the program itself: the status bar had always been able to widen the window, but no message was long enough to show it until part 4.
+**Problems 1, 3, 7, 8, 12, 14, 16 and 18 were in the write-up, the comments and the evidence**, not in the program. Problem 4 was an iteration 1 test that no longer matched a deliberate change, and problem 13 was a test helper that no longer worked after a deliberate change. Problems 5, 6, 9, 10 and 17 were mistakes in the new test and check scripts: in each, the program was right and the test or check was wrong. Problem 11 was the program not using the design's names, found before it was committed. Problem 15 was the one problem in the program itself: the status bar had always been able to widen the window, but no message was long enough to show it until part 4.
 
 ### 5.4 Testing
 
@@ -1962,6 +2097,10 @@ self.exportButton = tk.Button(controls, text="Export Metrics")
 | 4 | Screen 3 layout (Figure 3) | Screen 3 after a run | Summary across the top; grid on the left; on the right, the table and under it Export Metrics, Try Another Grid, Back to Editor in that order; none of them on screens 1 or 2 | As expected | Pass |
 | 4 | Try Another Grid | Press it on screen 3 after two runs | Screen 1; every cell empty, no start or end, still 5×5; `comparisonResults` empty | As expected | Pass |
 | 4 | Long status message | The export error on screen 3 | The window stays the same width; the message wraps onto a second line | As expected | Pass |
+| 5 | T20: random maze | Click Random Maze 10 times on the default 20 × 20 grid, run BFS each time | A path is always found | A path was found all 10 times, in 10 different mazes | Pass |
+| 5 | Always solvable | Mazes on 9 sizes from 5 to 100 (10 each run with BFS) and on 4 rectangles | Every open cell reachable from the start; exactly one route between rooms; BFS finds a path every time | As expected | Pass |
+| 5 | Even size | 6, 8, 10, 20, 50 and 100 | The last row and column are walls; the end is in the last room, (18, 18) on 20 × 20 | As expected | Pass |
+| 5 | Largest grid | 100 × 100 | Builds without crashing | Built in about 21–27 ms | Pass |
 | 4 | Cancel | Export Metrics, then Cancel in the save dialog | No file written; nothing else changes | As expected | Pass |
 | 4 | T18: export metrics to CSV | After T17 (BFS, Dijkstra's and A* run on the paper grid), Export Metrics, saved as `t18_real` with no extension typed | `t18_real.csv` created, with the header row, then BFS (10, 4, 11), Dijkstra's (11, 6, 5) and A* (7, 6, 5), each row matching the table on screen; no blank lines | As expected | Pass |
 | 4 | File open in another program | The same file locked the way Excel locks a file it has open, then Export Metrics to it again | "Could not save the file. Close it if it is open in another program, such as Excel, and try again."; no crash; still on screen 3; the file unchanged | As expected | Pass |
@@ -1975,7 +2114,7 @@ self.exportButton = tk.Button(controls, text="Export Metrics")
 
 <img src="screenshots/iteration%205/tests_results_screen_verbose.png" width="700">
 
-**Automated tests: 984, all passing** (`py -m pytest`), including 29 in `tests/test_metrics.py`, 23 in `tests/test_comparison.py`, 33 in `tests/test_results_screen.py`, 20 in `tests/test_export.py` and 10 in `tests/test_status_wrap.py`. The screenshots above were taken after part 3, when there were 946; the part 4 tests are shown in their own screenshots below.
+**Automated tests: 1,066, all passing** (`py -m pytest`), including 29 in `tests/test_metrics.py`, 23 in `tests/test_comparison.py`, 33 in `tests/test_results_screen.py`, 20 in `tests/test_export.py`, 10 in `tests/test_status_wrap.py` and 82 in `tests/test_maze.py`. The screenshots above were taken after part 3, when there were 946; the part 4 tests are shown in their own screenshots below.
 
 **Metrics (17 tests, part 1).**
 
@@ -2223,9 +2362,63 @@ Then:
 
 All 25 passed. The screen 3 check from part 3 was also run again, since its buttons have moved: all 21 passed.
 
+**Random maze (82 tests, part 5).** In `tests/test_maze.py`. Most tests run on 9 sizes (5, 6, 7, 8, 10, 25, 50, 99 and 100), so each counts several times. The mazes are made with fixed seeds, so a failure can be repeated. Whether a cell can be reached is checked with a short search written in the test file itself, not with the algorithms being compared. The button tests give the controller a `MazeGenerator` with a fixed seed, apart from the T20 test, which uses one with no seed, as the program does, so every click gives a new maze.
+
+| Test | Checks |
+|---|---|
+| `lastRoom` | 5 → 4, 6 → 4, 7 → 6, 8 → 6, 99 → 98, 100 → 98 |
+| Rooms open | Every cell with both coordinates even is open |
+| Pillars | Every cell with both coordinates odd is a wall |
+| Always solvable | Every open cell can be reached from the start |
+| One route | Exactly 2r − 1 open cells for r rooms, so no loops |
+| Rectangles | The same two checks on 5 × 100, 100 × 5, 20 × 31 and 31 × 20 |
+| Even sizes | The last row and column are all walls |
+| Odd sizes | The last row and column are used, and the very corner is open |
+| Start and end | Start at (0, 0), end in the last room, both open |
+| Replaces the old grid | Old weights, start and end are gone; every cell is a wall or empty |
+| Stack and visited | The stack is empty at the end, and `visited` holds every room |
+| Random | The same seed gives the same maze, a different seed a different one, and five mazes made with no seed are all different |
+| Why a stack | On 99 × 99 the stack goes deeper than Python's recursion limit |
+| T20 | On every size, 10 mazes each: BFS finds a path from the start to the end, through no walls, one cell at a time |
+| Same path | On 7, 25 and 50, BFS, Dijkstra's and A* find exactly the same path, as there is only one route |
+| The button | "Random Maze", straight after Clear Grid, only on screen 1 |
+| Redraws | After a click, every cell on the canvas is the colour of its cell type, with the start and end coloured; the status bar shows the new message |
+| A5 | A click empties `comparisonResults` |
+| Other screens | `randomMaze()` does nothing on screens 2 and 3 |
+| T20 through the program | 10 clicks, BFS run to the end each time: a path and "Finished" every time, and the mazes differ |
+| Run straight away | After a click, A* can be run and its path goes from the start to the end |
+
+**Checking the tests against broken versions.** Every one was caught. Each run stopped at the first failing test, so each shows 1 failed.
+
+| Broken version | Tests failed |
+|---|---|
+| The wall between two rooms not opened | 1 |
+| Moves one cell at a time instead of two | 1 |
+| Looks at the bottom of the stack instead of the top | 1 |
+| Always takes the first neighbour instead of a random one | 1 |
+| End always in the very corner, even on an even size | 1 |
+| `lastRoom` ignores even sizes | 1 |
+| Old cells not turned into walls first | 1 |
+| The button doesn't empty the results | 1 |
+| The button doesn't redraw | 1 |
+| Works on screens 2 and 3 | 1 |
+| The button does nothing | 1 |
+
+Versions that would loop forever, such as never popping the stack, weren't tried.
+
+**In the terminal.** `py tests/terminal_t20.py` makes 10 mazes on the default 20 × 20 grid, with seeds 1 to 10 so the same mazes come out every time. It draws the first one with BFS's path, and prints the nodes visited and path length for each. All 10 found a path (screenshot in 5.5).
+
+**In the real window.** A new script ran 33 checks with real mouse clicks, on the default 20 × 20 grid.
+- **T20:** Random Maze was clicked 10 times. After each click it checked that the start was at (0, 0), the end at (18, 18), and the last row and column were walls. Then BFS was chosen, Run clicked, and the replay stepped to the end: BFS found a path from the start to the end every time, and the status bar said "Finished". Stop was clicked before the next maze. All 10 mazes were different.
+- **Odd size:** after resizing to 25 × 25 and clicking Random Maze, the end was in the very corner, (24, 24), and the last row and column were used.
+- **Largest grid:** a 100 × 100 maze was made without a crash.
+- **Timing on 100 × 100:** building the maze took 21–27 ms, the whole button 764–777 ms, and Clear Grid 768–809 ms. In a second run the button took 417–648 ms and Clear Grid 681–817 ms. The redrawing varies from run to run, but building the maze itself stayed at 20–27 ms.
+
+All 33 passed.
+
 ### 5.5 Evidence
 
-All screenshots are in `screenshots/iteration 5/`. The code screenshots are in 5.2 and the test-run screenshots in 5.4; this section has the program's output. There are none for part 2, as nothing on screen showed `comparisonResults` until part 3; the tests in 5.4 are the evidence.
+All screenshots are in `screenshots/iteration 5/`. The code screenshots for every part are in 5.2 and the test-run screenshots in 5.4; this section has the program's output: the metrics in the terminal (part 1), screen 3 (parts 3 and 4), the exported CSV file and the error message (part 4), and the random mazes and T20 in the terminal (part 5). There are none for part 2, as nothing on screen showed `comparisonResults` until part 3; the tests in 5.4 are the evidence.
 
 **Metrics in the terminal (part 1).** Every row matches the expected values.
 - **The hand-worked grid:** all three cross both weighted cells, with a path of 5 nodes costing 12. A* visits 13 nodes, against 14 for the other two.
@@ -2265,8 +2458,30 @@ This screenshot replaces an earlier one that only showed the paper grid. That on
 
 <img src="screenshots/iteration%205/export_file_open_elsewhere_message.png" width="700">
 
+**A random maze on the default 20 × 20 grid (part 5).** Just after Random Maze was clicked. 20 is even, so the last row and column are walls and the end is in the last room, (18, 18). The start and end are already placed, and the status bar says the maze is ready.
+
+<img src="screenshots/iteration%205/maze_20x20_even_size.png" width="650">
+
+**BFS on that maze (part 5).** The last step of the replay: BFS found the one route from the start to the end (yellow), after visiting 91 nodes. The blue cells are the dead ends it tried on the way.
+
+<img src="screenshots/iteration%205/maze_bfs_path_found.png" width="550">
+
+**An odd size, 25 × 25 (part 5).** The maze fills the whole grid, and the end is in the very corner, (24, 24).
+
+<img src="screenshots/iteration%205/maze_25x25_odd_size.png" width="650">
+
+**T20 in the terminal (part 5).** Ten mazes on 20 × 20 with BFS: a path is found every time. Maze 1 is drawn, with BFS's path as `*`.
+
+<img src="screenshots/iteration%205/t20_terminal.png" width="550">
+
 ### 5.6 Still to do
 
 - **Update Figure 5** (the class diagram): add `exportCSV()` and `csvRows()` to the `Metrics` class.
 - **Update Figure 7** (the data flow diagram): add the "exported metrics (CSV)" flow from the Metrics Calculator to the User.
+- **Random maze in the design** (the text is ready in 5.2):
+  - add the pseudocode and the sentence on why recursive backtracking was chosen to Section 4.2;
+  - add `MazeGenerator` to Figure 5's notes;
+  - add the `stack`, `visited` and `rng` rows to the data dictionary;
+  - change T20's expected outcome to "a path is always found";
+  - in Section 2.1, say that the start and end are placed in opposite corners and that on an even size the last row and column stay walls.
 - **Update the table in Section 2.3** so Try Another Grid and Back to Editor have a row each: Try Another Grid clears the grid and the stored results and returns to the editor; Back to Editor keeps both (see 5.2).

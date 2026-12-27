@@ -166,6 +166,8 @@ class Visualiser:
 
         self.clearButton = tk.Button(controls, text="Clear Grid")
         self.clearButton.pack(side="left", padx=(10, 0))
+        self.mazeButton = tk.Button(controls, text="Random Maze")
+        self.mazeButton.pack(side="left", padx=(5, 0))
 
         tk.Label(controls, text="Width").pack(side="left", padx=(10, 2))
         self.widthEntry = tk.Entry(controls, width=4)
