@@ -1,6 +1,10 @@
 """The metrics worked out after a run: how much work the algorithm did, what the
-path is like, and how long run() took."""
+path is like, and how long run() took. Also writes the comparison to a CSV file."""
+import csv
 from time import perf_counter
+
+# The header row from Section 10 of the design.
+CSV_HEADER = ["Algorithm", "Nodes visited", "Path length", "Path cost", "Time (ms)"]
 
 
 class Metrics:
@@ -26,3 +30,27 @@ class Metrics:
         steps, path = algorithm.run(grid)
         timeElapsed = (perf_counter() - start) * 1000  # seconds to milliseconds
         return steps, path, cls.fromRun(steps, path, timeElapsed)
+
+    @staticmethod
+    def csvRows(results, names):
+        """One row per algorithm that has been run, in the order given by names.
+        Algorithms not run on this grid are left out. The values are written the
+        same way as in screen 3's comparison table."""
+        rows = []
+        for name in names:
+            metrics = results.get(name)
+            if metrics is None:
+                continue
+            rows.append([name, metrics.nodesVisited, metrics.pathLength, metrics.pathCost,
+                         f"{metrics.timeElapsed:.3f}"])
+        return rows
+
+    @staticmethod
+    def exportCSV(filename, results, names):
+        """Write the comparison (Section 10): the header row, then one row per
+        algorithm run on the current grid. The program never reads it back."""
+        # newline="" stops Windows adding a blank line between every row.
+        with open(filename, "w", newline="", encoding="utf-8") as file:
+            writer = csv.writer(file)
+            writer.writerow(CSV_HEADER)
+            writer.writerows(Metrics.csvRows(results, names))

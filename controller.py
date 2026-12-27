@@ -1,3 +1,5 @@
+import os
+
 from algorithms import BFS, AStar, Dijkstra
 from grid import Grid
 from metrics import Metrics
@@ -17,6 +19,8 @@ EDIT_BLOCKED_MESSAGE = "Stop the visualisation to edit the grid"
 # Screen 3 has no Stop button, so rule 1 points to Back to Editor there.
 RESULTS_EDIT_BLOCKED_MESSAGE = "Press Back to Editor to edit the grid"
 SIZE_NOT_A_NUMBER_MESSAGE = "Width and height must be whole numbers"
+
+EXPORT_FAILED_MESSAGE = "Could not save the file. Close it if it is open in another program, such as Excel, and try again."
 
 RUNNING = "Running…"
 PAUSED = "Paused"
@@ -46,6 +50,8 @@ class Controller:
         self.visualiser.stopButton.config(command=self.stop)
         self.visualiser.viewResultsButton.config(command=self.viewResults)
         self.visualiser.backToEditorButton.config(command=self.backToEditor)
+        self.visualiser.tryAnotherGridButton.config(command=self.tryAnotherGrid)
+        self.visualiser.exportButton.config(command=self.exportResults)
         self.afterId = None
         self.showPrompt()
 
@@ -136,6 +142,26 @@ class Controller:
         # Screen 3 to screen 1. Like Stop, this keeps the grid and
         # comparisonResults, so another algorithm can be run and compared.
         self.stop()
+
+    def tryAnotherGrid(self):
+        # Screen 3 to screen 1 with a blank grid of the same size. Clearing the
+        # grid also empties comparisonResults, as the results were for the old grid.
+        self.stop()
+        self.clearGrid()
+
+    def exportResults(self):
+        # Screen 3: save the comparison table to a CSV file.
+        filename = self.visualiser.askSaveFilename()
+        if not filename:
+            # Cancelled: asksaveasfilename returns an empty string.
+            return
+        try:
+            Metrics.exportCSV(filename, self.comparisonResults, list(ALGORITHMS))
+        except (PermissionError, OSError):
+            # For example, the file is open in Excel, or the folder can't be written to.
+            self.showMessage(EXPORT_FAILED_MESSAGE)
+            return
+        self.showMessage(f"Results saved to {os.path.basename(filename)}")
 
     def updateStatus(self):
         visualiser = self.visualiser

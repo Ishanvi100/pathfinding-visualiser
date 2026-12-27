@@ -1602,13 +1602,14 @@ All screenshots are in `screenshots/iteration 4/`.
 **Started:** Sunday 27 December 2026
 **Aim:** Work out metrics after each run, store them, and show them on a results screen (screen 3) to compare the algorithms.
 
-**What iteration 5 is about, in short.** By the end of iteration 4 the program could run BFS, Dijkstra's and A* and replay them step by step. Nothing stayed afterwards, though: the live metrics disappeared when the user pressed Stop, so there was no way to put the three algorithms side by side. Iteration 5 adds that in three parts, each building on the one before:
+**What iteration 5 is about, in short.** By the end of iteration 4 the program could run BFS, Dijkstra's and A* and replay them step by step. Nothing stayed afterwards, though: the live metrics disappeared when the user pressed Stop, so there was no way to put the three algorithms side by side. Iteration 5 adds that in four parts, each building on the one before:
 
 | Part | What it adds | Main file |
 |---|---|---|
 | 1 | A `Metrics` class that works out four numbers for one run: nodes visited, path length, path cost and the time taken | `metrics.py` |
 | 2 | A dictionary in the controller, `comparisonResults`, that keeps the `Metrics` of each algorithm run on the current grid, and is emptied when the grid is edited | `controller.py` |
 | 3 | Screen 3, Results and Comparison, which shows the run's summary, the final grid with the path, and a table comparing every algorithm run on this grid | `visualiser.py`, `controller.py` |
+| 4 | An Export Metrics button on screen 3 that saves the comparison table as a CSV file, written by `Metrics.exportCSV()`. Screen 3 is laid out as in Figure 3, with a button panel under the table, and a Try Another Grid button is added. The status bar now wraps long messages | `metrics.py`, `visualiser.py`, `controller.py` |
 
 **What now happens when the user runs an algorithm:**
 1. **Run** is pressed. The controller calls `Metrics.measure`, which runs the algorithm, times it, and returns the steps, the path and a `Metrics` object (part 1).
@@ -1617,6 +1618,8 @@ All screenshots are in `screenshots/iteration 4/`.
 4. **View Results** opens screen 3: the summary line, the final grid and the comparison table (part 3).
 5. **Back to Editor** returns to screen 1 with the grid and `comparisonResults` kept, so the user can run another algorithm and fill in its row (part 3).
 6. **Editing the grid** empties `comparisonResults`, because the stored results were for the old grid (part 2).
+7. **Export Metrics** on screen 3 saves the comparison table as a CSV file, in a place the user chooses (part 4).
+8. **Try Another Grid** on screen 3 returns to screen 1 with a blank grid of the same size and `comparisonResults` emptied, to start a new comparison (part 4).
 
 How the three screens now connect:
 
@@ -1624,8 +1627,10 @@ How the three screens now connect:
              Run                       View Results (last step only)
  Screen 1  ------->  Screen 2 (replay)  ---------------------------->  Screen 3 (results)
  (editing) <-------                                                         |
-     ^       Stop                                                           |
-     +---------------------------- Back to Editor --------------------------+
+     ^  ^    Stop                                                           |
+     |  +-------------- Back to Editor: grid and results kept --------------+
+     |                                                                      |
+     +------------- Try Another Grid: grid and results cleared -------------+
 ```
 
 ### 5.1 What was built
@@ -1636,6 +1641,9 @@ How the three screens now connect:
 | 1 | Metrics tested on a small grid worked out by hand: path cost with weighted cells on the path, length and cost 0 with no path, `nodesVisited` equal to the number of steps, and `timeElapsed` 0 or more | `tests/test_metrics.py`, `tests/terminal_metrics.py`, `screenshots/iteration 5/` | 23ff33f |
 | 2 | Storing results for comparison: after each run, that algorithm's `Metrics` is stored in `comparisonResults`, keyed by its name; running it again replaces the entry; editing the grid empties the dictionary (decision table 9.1, A5) | `controller.py`, `tests/test_comparison.py` | 3fa58da |
 | 3 | Screen 3, Results and Comparison: a View Results button on the last step of the replay; a summary line; the final grid with the path; a comparison table with one row per algorithm and dashes for those not run; Back to Editor, which keeps the grid and the stored results | `visualiser.py`, `controller.py`, `tests/test_results_screen.py`, `tests/test_controller.py`, `screenshots/iteration 5/` | 9125a21 |
+| 4 | Export Metrics (SC9): a button on screen 3, at the top of the button panel, that saves the comparison table to a CSV file chosen in a save dialog. `Metrics.exportCSV()` writes the header row from Section 10, then one row per algorithm run on the current grid. Cancelling does nothing; a file that can't be written, for example because it is open in Excel, shows a message instead of crashing | `metrics.py`, `visualiser.py`, `controller.py`, `tests/test_export.py`, `screenshots/iteration 5/` | not yet committed |
+| 4 | Screen 3 laid out as in Figure 3: the summary line across the top, the grid on the left, and on the right the comparison table with a button panel under it (Export Metrics, Try Another Grid, Back to Editor). Try Another Grid is new: it clears the grid and the stored results and returns to the editor. T17 tested | `visualiser.py`, `controller.py`, `tests/test_results_screen.py`, `tests/test_export.py`, `screenshots/iteration 5/` | not yet committed |
+| 4 | The status bar wraps a long message onto more lines, instead of making the window wider | `visualiser.py`, `tests/test_status_wrap.py`, `screenshots/iteration 5/` | not yet committed |
 
 ### 5.2 How the main parts work
 
@@ -1778,6 +1786,109 @@ How the three screens now connect:
 - **Line 316:** makes the table exactly as many rows high as there are algorithms.
 - **Lines 318–322:** hides screen 2's playback buttons, live metrics and internal state panel, and shows the summary bar above the grid and the comparison table to its right. The grid itself is not redrawn, so it still shows the last step with the path.
 
+**Export Metrics (part 4).** This follows Section 2.3 (the button on screen 3, SC9), Section 10 (what the file contains and which errors to handle) and the notes under Figure 5 (`exportCSV()` goes in the `Metrics` class). It is the only file the program writes, and it never reads it back.
+
+- **Where the button is: screen 3 now follows the Figure 3 wireframe.** In part 3, Back to Editor and the summary line shared a bar above the grid, and Export Metrics was first added to that bar. Figure 3 lays screen 3 out differently, so the screen was changed to match it:
+  - the summary line runs across the top, on its own;
+  - the final grid takes up the left side;
+  - the right-hand column has the comparison table at the top, and a smaller button panel under it, with three buttons stacked in this order: **Export Metrics**, **Try Another Grid**, **Back to Editor**.
+
+  Export Metrics is at the top of the button panel, straight under the table it exports. None of the three buttons is on screens 1 or 2.
+- **Decision: what makes Try Another Grid different from Back to Editor.** Figure 3 shows them as two buttons, but the table in Section 2.3 gives them one row, as if they did the same thing. They now do different things:
+  - **Back to Editor** keeps the grid and `comparisonResults`, so the user can run another algorithm on the same grid and fill in another row. This is what T17 needs.
+  - **Try Another Grid** clears the grid (every cell empty, with no start or end, at the same size) and empties `comparisonResults`, then returns to the editor. It is for starting a new comparison on a new grid. It does the same as Stop followed by Clear Grid, so the results are emptied in the same place as before (A5, part 2).
+  - Like Clear Grid on screen 1, it doesn't ask "are you sure?" first.
+- **Choosing where to save.** The button opens Windows' standard save dialog with `filedialog.asksaveasfilename(defaultextension=".csv")`.
+  - If the user types a name without `.csv`, it is added, so `t18_real` is saved as `t18_real.csv`.
+  - If the user picks a file that already exists, Windows asks whether to replace it. Yes replaces the whole file; nothing is added to the old contents.
+  - If the user presses Cancel, the dialog returns an empty string. The program then does nothing: no file, no message, and it stays on screen 3.
+  - The dialog is opened by a small method in the view, `askSaveFilename()`, not by the controller. This keeps all the Tkinter code in the view, as for the rest of the program, and lets the tests replace the dialog (see 5.4).
+- **What is in the file.** The `csv` module writes the header row from Section 10, "Algorithm, Nodes visited, Path length, Path cost, Time (ms)", then one row per algorithm run on the current grid, in the dropdown's order. The values are written the same way as in the table on screen, with the time to 3 decimal places, so the file and the screen match (T18).
+  - **Decision: algorithms that haven't been run are left out of the file**, instead of being written with dashes as on screen. Section 10 asks for one row per algorithm run on the current grid. A dash in a number column would also make Excel treat that column as text, so it couldn't be sorted or averaged.
+  - Every row in the file is for the same grid, because `comparisonResults` is emptied whenever the grid is edited (part 2). There is always at least one row, because screen 3 can only be reached after a run.
+- **`newline=""`.** The `csv` module already ends each row with `\r\n`. Without `newline=""`, Python on Windows turns the `\n` into `\r\n` as well, giving `\r\r\n`, which Excel shows as a blank line between every row.
+- **Errors.** Writing the file is wrapped in `try`/`except` for `PermissionError` and `OSError`. If Windows refuses, the status bar says "Could not save the file. Close it if it is open in another program, such as Excel, and try again." The program stays on screen 3, keeps the results, and the user can try again.
+  - The usual cause is the file being open in Excel, which locks it. Choosing a folder that has been deleted, or a place the user isn't allowed to write to, gives the same message.
+  - `PermissionError` is a kind of `OSError`, so `OSError` on its own would catch both. Both are named because they are the two in the design, and it shows that the Excel case is handled on purpose.
+- **When it works**, the status bar says "Results saved to" and the file's name, for example "Results saved to t18_real.csv". It shows only the name, not the whole folder path, so it fits in the status bar.
+
+**The part 4 code.**
+
+*1. Writing the file:* `csvRows` and `exportCSV` in the `Metrics` class (`metrics.py`).
+
+<img src="screenshots/iteration%205/code_csv_rows_and_export_csv.png" width="650">
+
+- **Lines 34 and 48, `@staticmethod`:** these two methods work on the whole dictionary of results, not on one `Metrics` object, so they don't need `self`. They are called on the class: `Metrics.exportCSV(...)`.
+- **Lines 40–43:** goes through the algorithm names in the dropdown's order. An algorithm with no entry in `results` is skipped with `continue`, so it gets no row.
+- **Lines 44–45:** builds one row, with the time rounded to 3 decimal places as in the table.
+- **Line 53:** opens the file for writing. `"w"` replaces a file that is already there, `newline=""` stops the blank lines, and `encoding="utf-8"` is used so the file is the same on any computer.
+- **Lines 54–56:** writes the header row, then all the rows. The `with` block closes the file even if writing fails part way.
+
+*2. The button's method:* `exportResults` in `controller.py`.
+
+<img src="screenshots/iteration%205/code_export_results.png" width="650">
+
+- **Line 154:** asks the view for a file name, which opens the save dialog.
+- **Lines 155–157:** an empty string means the user cancelled, so the method stops there.
+- **Line 159:** writes the file. `list(ALGORITHMS)` gives the names in the dropdown's order, BFS, Dijkstra's, A*.
+- **Lines 160–163:** if Windows refuses to write the file, the message is shown, and `return` stops the "saved" message from being shown afterwards.
+- **Line 164:** the file was written, so the status bar shows its name. `os.path.basename` takes the name off the end of the full path.
+
+*3. The save dialog:* `askSaveFilename` in `visualiser.py`.
+
+<img src="screenshots/iteration%205/code_ask_save_filename.png" width="600">
+
+- **Line 481:** `parent=self.root` keeps the dialog in front of the program's window. Its title is "Export metrics". `defaultextension=".csv"` adds `.csv` when the user leaves it off.
+- **Line 482:** CSV files are listed first, so the dialog shows CSV files to begin with.
+
+*4. Screen 3's layout:* `buildResultsScreen` in `visualiser.py`.
+
+<img src="screenshots/iteration%205/code_build_results_screen.png" width="700">
+
+- **Lines 294–297:** the bar across the top now holds only the summary line.
+- **Lines 299–303:** a new frame, `resultsSide`, is the right-hand column. The comparison panel is now inside it, at the top.
+- **Lines 304–316:** the comparison table and the note under it, unchanged from part 3.
+- **Lines 320–322:** the button panel, a frame with a border, packed under the comparison panel in the same column.
+- **Lines 323–328:** the three buttons, stacked in Figure 3's order. `fill="x"` makes them all the width of the panel. The last one gets a gap underneath as well, so it doesn't touch the panel's border.
+
+Because the comparison panel and the buttons are now inside `resultsSide`, showing and hiding screen 3 packs and unpacks that one frame:
+
+```python
+# Before (showResults and showEditingControls)
+self.comparisonPanel.pack(side="right", anchor="n", padx=(0, 5), before=self.canvas)
+self.comparisonPanel.pack_forget()
+
+# After
+self.resultsSide.pack(side="right", anchor="n", padx=(0, 5), before=self.canvas)
+self.resultsSide.pack_forget()
+```
+
+*5. Back to Editor and Try Another Grid:* in `controller.py`.
+
+<img src="screenshots/iteration%205/code_back_to_editor_and_try_another_grid.png" width="620">
+
+- **Lines 141–144, Back to Editor:** unchanged from part 3. `stop()` goes back to screen 1 and keeps the grid and the results.
+- **Line 149:** Try Another Grid also starts with `stop()`, so the replay is cleared and screen 1 is shown.
+- **Line 150:** then `clearGrid()`, the same method as the Clear Grid button. It empties every cell, removes the start and end, empties `comparisonResults` and redraws the grid. Reusing it means Try Another Grid can't clear the grid differently from Clear Grid.
+
+**The status bar wraps long messages (part 4).** The export error, "Could not save the file. Close it if it is open in another program, such as Excel, and try again.", is longer than the status bar. Tkinter gives a label enough room for its whole text on one line, so the status bar asked for more width, the whole window got wider, and the grid moved to the right (problem 15). Now a long message wraps onto a second line, and the window stays the same width.
+
+- **How.** The label is given `width=1`, so it asks for a width of only one character, whatever its text. It still stretches across the space it is packed into (`fill="x"`), so a short message shows as before. Its `wraplength`, the width at which the text breaks onto a new line, is kept equal to the label's real width.
+- **When the window changes size**, for example moving from screen 1 to the wider screen 3, Tkinter sends the label a `<Configure>` event. `wrapStatus()` runs then and sets the new wrap width.
+- **Where it wraps.** On screens 2 and 3, the right-hand panel (the internal state panel, or the comparison table and buttons) takes up the whole right-hand side of the window, from top to bottom. So the status bar is as wide as the grid's column, and a long message wraps under the grid.
+- **Why not shorten the message instead.** A shorter one would lose the instruction ("close it ... and try again"), and the next long message would cause the same problem.
+
+<img src="screenshots/iteration%205/code_status_label_wraps.png" width="600">
+
+- **Lines 139–140:** `justify="left"` lines up the second line with the first on the left. `wraplength=CANVAS_SIZE` is a starting value, until the window has been laid out.
+- **Line 142:** runs `wrapStatus` every time the status bar changes size.
+
+<img src="screenshots/iteration%205/code_wrap_status.png" width="750">
+
+- **Line 489:** the space taken up by the label's border, highlight and padding, on both sides.
+- **Line 490:** the wrap width is the label's width less that space. It is never allowed below 1, because a `wraplength` of 0 means "never wrap".
+- **Lines 491–492:** only changes the setting if it is different. Changing it can make the label resize again, so this stops it going round in a loop.
+
 ### 5.3 Problems found and fixed
 
 | # | Where | What happened | Why | Change | Result |
@@ -1790,12 +1901,46 @@ How the three screens now connect:
 | 6 | Part 3: real-window check | "Grid kept after Back to Editor" failed, although the A* results afterwards matched the paper grid | Resize makes a new `Grid`. The check script still held the grid from before the resize, so it was looking at an empty grid. The "click blocked on screen 3" check had the same mistake, so its pass didn't prove anything | The script now uses the controller's current grid (`c.grid`) for every check | All 21 checks pass |
 | 7 | Evidence: screenshots of the test runs | In the first screenshot of the screen 3 tests, the command had scrolled off the top and a line wrapped. In the screenshot of the three iteration 5 test files, the command wrapped onto a second line, which scrolled off the top | The console windows were too short and too narrow for the output | Both were taken again with wider, taller windows | The command and every line of output are in each screenshot |
 | 8 | Evidence: screenshot of the full test suite | Twice the screenshot script stopped with "window not found", and left two console windows open | While a program runs, Windows adds the command to the console's title. The script looks for the exact title, and only waits 20 seconds; the full suite takes about 27 seconds, so the title didn't match until it was too late | The two windows were closed, and a copy of the script that waits up to 60 seconds was used | The full suite is in the screenshot |
+| 9 | Part 4: real-window check | In the first run, the save dialog was never answered: "real save dialog opened" failed, and "cancel: no file written" passed only because nothing had been saved, so that pass proved nothing. In the second run, with the button pressed by `invoke()`, the check froze with the dialog open, and even its time-out didn't go off | The dialog was meant to be answered by a second thread in the same Python program. While the real Windows dialog was open, the other threads in that program didn't get to run, so the thread that types into the dialog, and the time-out thread, never ran | The dialog is now answered by a separate helper program, started just before Export Metrics is pressed. It waits for the window titled "Export metrics", types the file name or presses Escape, and writes down what it saw so the check can test it. The time-out is done by the command that starts the check | The dialog is answered every time, and the cancel check now also checks that the dialog really opened |
+| 10 | Part 4: real-window check | Windows showed "The file name is not valid" for `C:/Users/.../pathfinding_export_check\files\t18_real`, and the box stayed on screen until it was closed by hand | The script was given its folder with forward slashes, and added the file name with backslashes, so the typed path mixed `/` and `\`. The save dialog rejected it | The script now tidies the folder path with `os.path.normpath`, which turns every `/` into `\`. The helper also presses Escape on any "Export metrics" window still open at the end, so a failed run can't leave a box on screen | All 15 checks pass |
+| 11 | Part 4: names | The button was first labelled "Export CSV", and the file was written by a function on its own, `writeResultsCsv()`, outside any class | It was written from the part 4 instructions before Section 2.3 and the notes under Figure 5 were checked. They call the button Export Metrics and put `exportCSV()` in the `Metrics` class | Renamed and moved into `Metrics` before it was committed (code below). The tests were changed to match, with two new ones: the button's text, and `Metrics.exportCSV` existing | 966 tests pass; the broken versions were run again and all 8 were still caught |
+| 12 | Evidence: screenshots | In the console screenshot of the exported file, the command wrapped onto a second line, twice. In the first screenshot of the export tests, the command had scrolled off the top and the Python path wrapped | The console windows were too narrow and too short | Taken again with wider, taller windows | Every line reads properly in each screenshot |
+| 13 | Part 4: `tests/test_results_screen.py` | After the layout change, 3 tests failed: after Back to Editor, the comparison panel was still reported as shown | The tests' `shown()` helper only checked whether the widget itself was packed. The comparison panel is now packed inside the right-hand column, and stays packed there when the column is hidden, so it always looked shown. The screen itself was right | `shown()` now checks the widget and every frame it sits in, and says it is shown only if all of them are packed | All the tests pass; the check is stricter than before |
+| 14 | Evidence: screenshot of the new screen 3 tests | The first try showed "no tests ran" and "file or directory not found: or" | The command picked out the new tests by name with `-k "t17 or ..."`. The screenshot script passes the command to the Windows console, which didn't understand the quotes, so pytest got the words separately | The whole screen 3 test file was run instead, in a taller window, which shows the new tests along with the old ones | All 33 tests are in the screenshot |
+| 15 | Part 4: the status bar (from iteration 1) | Showing the export error made the whole window wider, which moved the grid to the right | A Tkinter label asks for enough room to show its whole text on one line. The export error was the first message longer than the window | The status bar asks for a width of one character (`width=1`) and wraps its text at its real width (see 5.2) | The window stays the same width, and the message takes two lines |
 
-**Problems 1, 3, 7 and 8 were in the write-up and the evidence**, not in the program. Problem 4 was an iteration 1 test that no longer matched a deliberate change. Problems 5 and 6 were mistakes in the new test and check scripts: in both, the program was right and the test was wrong. No problems were found in the program itself in iteration 5.
+**Problem 11, the code change.**
+
+```python
+# Before: metrics.py, a function outside the class
+def writeResultsCsv(filename, results, names):
+    ...
+
+# controller.py
+writeResultsCsv(filename, self.comparisonResults, list(ALGORITHMS))
+
+# visualiser.py
+self.exportButton = tk.Button(controls, text="Export CSV")
+
+# After: metrics.py, a method of the Metrics class (csvRows was moved in as well)
+class Metrics:
+    ...
+    @staticmethod
+    def exportCSV(filename, results, names):
+        ...
+
+# controller.py
+Metrics.exportCSV(filename, self.comparisonResults, list(ALGORITHMS))
+
+# visualiser.py
+self.exportButton = tk.Button(controls, text="Export Metrics")
+```
+
+**Problems 1, 3, 7, 8, 12 and 14 were in the write-up and the evidence**, not in the program. Problem 4 was an iteration 1 test that no longer matched a deliberate change, and problem 13 was a test helper that no longer worked after a deliberate change. Problems 5, 6, 9 and 10 were mistakes in the new test and check scripts: in each, the program was right and the test or check was wrong. Problem 11 was the program not using the design's names, found before it was committed. Problem 15 was the one problem in the program itself: the status bar had always been able to widen the window, but no message was long enough to show it until part 4.
 
 ### 5.4 Testing
 
-**Summary of the main tests.** Each row is checked by an automated test (details in the tables below), and the part 3 rows were also checked in the real window by clicking the actual buttons.
+**Summary of the main tests.** Each row is checked by an automated test (details in the tables below), and the part 3 and part 4 rows were also checked in the real window, with the actual buttons and, for part 4, the real save dialog.
 
 | Part | What is tested | Test data (input) | Expected outcome | Actual outcome | Pass / Fail |
 |---|---|---|---|---|---|
@@ -1813,6 +1958,14 @@ How the three screens now connect:
 | 3 | Comparison table | Only Dijkstra's run | Rows BFS, Dijkstra's, A*; Dijkstra's (11, 6, 5) and the other two dashes | As expected | Pass |
 | 3 | Back to Editor keeps everything | Back to Editor, then A* | Grid unchanged; on screen 3, Dijkstra's (11, 6, 5) and A* (7, 6, 5) filled | As expected | Pass |
 | 3 | Clicks on screen 3 | Click cell (4, 4) on screen 3 | Cell unchanged; "Press Back to Editor to edit the grid" | As expected | Pass |
+| 4 | T17: compare algorithms on the same grid | BFS, then Dijkstra's, then A* on the paper grid, going back with Back to Editor between runs | The grid is the same before each run; the table shows BFS (10, 4, 11), Dijkstra's (11, 6, 5) and A* (7, 6, 5) for nodes visited, path length and path cost | As expected | Pass |
+| 4 | Screen 3 layout (Figure 3) | Screen 3 after a run | Summary across the top; grid on the left; on the right, the table and under it Export Metrics, Try Another Grid, Back to Editor in that order; none of them on screens 1 or 2 | As expected | Pass |
+| 4 | Try Another Grid | Press it on screen 3 after two runs | Screen 1; every cell empty, no start or end, still 5×5; `comparisonResults` empty | As expected | Pass |
+| 4 | Long status message | The export error on screen 3 | The window stays the same width; the message wraps onto a second line | As expected | Pass |
+| 4 | Cancel | Export Metrics, then Cancel in the save dialog | No file written; nothing else changes | As expected | Pass |
+| 4 | T18: export metrics to CSV | After T17 (BFS, Dijkstra's and A* run on the paper grid), Export Metrics, saved as `t18_real` with no extension typed | `t18_real.csv` created, with the header row, then BFS (10, 4, 11), Dijkstra's (11, 6, 5) and A* (7, 6, 5), each row matching the table on screen; no blank lines | As expected | Pass |
+| 4 | File open in another program | The same file locked the way Excel locks a file it has open, then Export Metrics to it again | "Could not save the file. Close it if it is open in another program, such as Excel, and try again."; no crash; still on screen 3; the file unchanged | As expected | Pass |
+| 4 | Folder that doesn't exist | A file name in a folder that doesn't exist | The same message | As expected | Pass |
 
 **The test runs.** The full suite, then the three iteration 5 test files, then the screen 3 tests listed one by one.
 
@@ -1822,7 +1975,7 @@ How the three screens now connect:
 
 <img src="screenshots/iteration%205/tests_results_screen_verbose.png" width="700">
 
-**Automated tests: 946, all passing** (`py -m pytest`), including 29 in `tests/test_metrics.py`, 23 in `tests/test_comparison.py` and 25 in `tests/test_results_screen.py`.
+**Automated tests: 984, all passing** (`py -m pytest`), including 29 in `tests/test_metrics.py`, 23 in `tests/test_comparison.py`, 33 in `tests/test_results_screen.py`, 20 in `tests/test_export.py` and 10 in `tests/test_status_wrap.py`. The screenshots above were taken after part 3, when there were 946; the part 4 tests are shown in their own screenshots below.
 
 **Metrics (17 tests, part 1).**
 
@@ -1967,6 +2120,109 @@ The one not caught can't be caught by any test, because it doesn't change what t
 
 **In the real window.** A new script ran 21 checks with real mouse clicks on the paper grid: running Dijkstra's, stepping to the last step, View Results appearing, Step Back and Step Forward hiding and showing it, opening screen 3, a blocked click, Back to Editor keeping the grid and results, then A* and BFS filling the other rows, and finally walling in the end for the no-path summary. All 21 passed. The earlier real-window checks were run again, since screen 2 has a new button: iteration 2 (36), the dropdown (10), the state panel (8), the iteration 3 wrap-up (7) and the A* GUI (16) all passed, and the iteration 4 wrap-up passed apart from T8, as before.
 
+**Export Metrics (20 tests, part 4).** In `tests/test_export.py`, on the paper grid. An automated test can't click in the real save dialog, so `askSaveFilename()` is replaced by one that gives back a chosen file name, or an empty string for Cancel. The files are written for real, into a temporary folder that pytest makes for each test. T18's test data starts "after T17", so the T18 test runs T17 first and exports those same results.
+
+| Test | Checks |
+|---|---|
+| Header | Exactly "Algorithm, Nodes visited, Path length, Path cost, Time (ms)" |
+| Rows | One row per algorithm run, in the dropdown's order; algorithms not run are left out; with no results, only the header |
+| Values | BFS (10, 4, 11), Dijkstra's (11, 6, 5), A* (7, 6, 5); the time to 3 decimal places; no path is written as length 0 and cost 0 |
+| No blank lines | Each row ends with `\r\n` in the file, and `\r\r\n` never appears |
+| Dijkstra's | The apostrophe doesn't make the `csv` module put quotes round the name |
+| Existing file | Its old contents are replaced, not added to |
+| The dialog | `asksaveasfilename` is called with `defaultextension=".csv"` and the program's window as its parent |
+| The button | Labelled "Export Metrics"; on screen 3 at the top of the button panel, which is under the comparison table, with Try Another Grid and Back to Editor below it; not shown on screen 1 |
+| `Metrics` class | `Metrics.exportCSV` exists, as in the notes under Figure 5 |
+| Export from screen 3 | The file matches the table on screen, apart from the rows with dashes; the status bar says "Results saved to comparison.csv"; still on screen 3 |
+| Cancel | No file; the status bar unchanged; still on screen 3; the results kept |
+| `PermissionError` | `open` made to raise `PermissionError`, as when the file is open in Excel: the message is shown, no crash, still on screen 3 |
+| `OSError` | A folder that doesn't exist (a real `FileNotFoundError`), and a folder chosen instead of a file (which Windows refuses with a real `PermissionError`): the message each time |
+| After a failure | Exporting again to a good name works |
+| Back to Editor | Exporting doesn't empty the results |
+| T18 | After all three are run, the file has the header row, then BFS, Dijkstra's and A*, with every value matching the table on screen |
+
+<img src="screenshots/iteration%205/tests_export_verbose.png" width="700">
+
+**Checking the tests against broken versions.** Every one was caught. They were run against `tests/test_export.py` before and after the move into the `Metrics` class (problem 11), and all 8 were caught both times; the numbers are from the second run.
+
+| Broken version | Tests failed |
+|---|---|
+| `newline=""` left out | 8 |
+| Rows in the order run instead of the dropdown's order | 1 |
+| Time to 2 decimal places | 8 |
+| Path length and Path cost swapped in the header | 2 |
+| Cancel not checked, so the empty name is passed to `open` | 1 |
+| Only `PermissionError` caught, so a missing folder crashes | 1 |
+| Nothing caught | 3 |
+| The full path in the message instead of the file name | 2 |
+
+**T17, the Figure 3 layout and Try Another Grid (8 tests, part 4).** Added to `tests/test_results_screen.py`, on the paper grid.
+
+| Test | Checks |
+|---|---|
+| T17 | BFS, then Dijkstra's, then A*, going back with Back to Editor each time: the grid is identical before every run, and the table shows BFS (10, 4, 11), Dijkstra's (11, 6, 5) and A* (7, 6, 5), with a time in every row |
+| Figure 3 layout | The summary line is in the bar above the grid, which fills the width; the right-hand column is on the right, with the comparison panel and then the button panel; the buttons are Export Metrics, Try Another Grid, Back to Editor, in that order |
+| Button panel only on screen 3 | Not shown on screen 1 or on screen 2's last step; shown on screen 3 |
+| Try Another Grid goes to screen 1 | Editing controls shown, screen 3 hidden, and the status bar back to "Place start & end, then press Run" |
+| Grid cleared, size kept | Every cell empty, no start or end, still 5×5, and every cell drawn white again, so no path or visited colours are left |
+| Results emptied | After BFS and A*, `comparisonResults` is empty |
+| The table starts again | After Try Another Grid and the paper grid drawn again, only A* is filled in; BFS and Dijkstra's are dashes |
+| The two buttons differ | Back to Editor keeps the grid and the results; Try Another Grid clears both |
+
+<img src="screenshots/iteration%205/tests_results_screen_part4.png" width="700">
+
+**Checking the tests against broken versions.** Every one was caught. They were run against `tests/test_results_screen.py` and `tests/test_export.py`.
+
+| Broken version | Tests failed |
+|---|---|
+| Try Another Grid doesn't clear the grid | 4 |
+| Try Another Grid doesn't leave screen 3 | 2 |
+| Try Another Grid does the same as Back to Editor | 4 |
+| Try Another Grid does nothing | 5 |
+| Export Metrics below Try Another Grid | 2 |
+| Back to Editor at the top of the panel | 2 |
+| Right-hand column left showing on screen 1 | 3 |
+| Button panel above the table | 2 |
+| Right-hand column on the left | 1 |
+
+**The status bar wrapping (10 tests, part 4).** In `tests/test_status_wrap.py`. The hidden window the tests use isn't sent `<Configure>` events, so the tests lay the window out and then call `wrapStatus()` themselves, as the real window would. The real window was checked separately (below).
+
+| Test | Checks |
+|---|---|
+| Set up to wrap | `width=1`, the text lined up on the left, and `wrapStatus` bound to `<Configure>` |
+| No wider (screens 1, 2 and 3) | A message three times the export error's length leaves the width the window asks for unchanged, on each screen |
+| Wraps | That message makes the status bar taller, and the label still holds the whole message |
+| Short message | Stays one line high |
+| Wrap width | Equals the status bar's width less its border and padding |
+| Follows the window | Changes when screen 3 makes the window wider, and still matches the status bar |
+| Never 0 | With a width of 1 the wrap width is 1, not 0 or less |
+| The export error | On screen 3, a failed export shows the message, and the window asks for no more width than before |
+
+**Checking the tests against broken versions.** Every one was caught.
+
+| Broken version | Tests failed |
+|---|---|
+| `width=1` left out | 2 |
+| `wrapStatus` not bound to `<Configure>` | 1 |
+| Border and padding not taken off | 2 |
+| Wrap width allowed to reach 0 | 1 |
+| `wrapStatus` does nothing | 3 |
+| Text centred instead of on the left | 1 |
+
+**In the real window.** The export script now has 25 checks. It uses the real Windows save dialog, which a small helper program answers (see problem 9).
+- **T17, with real mouse clicks:** BFS, then Dijkstra's, then A* on the paper grid. View Results and Back to Editor were clicked with the real mouse each time, and the grid was checked to be the same before every run. The table showed BFS (10, 4, 11), Dijkstra's (11, 6, 5) and A* (7, 6, 5).
+- **Layout:** Export Metrics was at the top of the button panel, which was below the table and to the right of the grid on the screen.
+
+Then:
+- Cancel: the dialog opened, and no file was written.
+- T18: typing `t18_real` with no extension saved `t18_real.csv`. The file had the header row and the three rows, matching the table on screen, with no blank lines, and the status bar said "Results saved to t18_real.csv".
+- The file was then locked the way Excel locks a file it has open (opened with no sharing allowed), and Export Metrics was pressed again with the same name. Windows asked whether to replace it, and the program showed the message, without crashing, stayed on screen 3, and left the file unchanged. Excel itself wasn't used, but the lock is the same kind.
+- After the lock was released, exporting again worked.
+- When the locked-file message appeared, the window kept exactly the same width, the status bar grew to two lines, and the wrap width had been set from the status bar's real width by the `<Configure>` event.
+- Finally, Try Another Grid was clicked with the real mouse: screen 1, every cell empty, still 5×5, and `comparisonResults` empty.
+
+All 25 passed. The screen 3 check from part 3 was also run again, since its buttons have moved: all 21 passed.
+
 ### 5.5 Evidence
 
 All screenshots are in `screenshots/iteration 5/`. The code screenshots are in 5.2 and the test-run screenshots in 5.4; this section has the program's output. There are none for part 2, as nothing on screen showed `comparisonResults` until part 3; the tests in 5.4 are the evidence.
@@ -1996,3 +2252,21 @@ This screenshot replaces an earlier one that only showed the paper grid. That on
 **No path (part 3).** The end was walled in from screen 1. That edit emptied the table, so only BFS, run afterwards, is filled. The summary says "No path found", and the path length and cost are 0.
 
 <img src="screenshots/iteration%205/screen3_no_path.png" width="650">
+
+**Screen 3 laid out as in Figure 3, after T17 (part 4).** BFS, Dijkstra's and A* have been run on the paper grid, and the table shows all three. The summary line runs across the top, the grid is on the left, and on the right the button panel is under the table: Export Metrics at the top, straight under the table it exports, then Try Another Grid and Back to Editor. The part 3 screenshots above were taken before this change, so they show the old layout. A*'s time in this run, 3.347 ms, is much higher than usual (it is normally under half a millisecond). Times vary from run to run because other programs are sharing the computer, which is why no test checks an exact time.
+
+<img src="screenshots/iteration%205/screen3_export_metrics_button.png" width="650">
+
+**T18: the exported file (part 4).** The file saved from that screen, shown in a console with `type`. It has the header row from Section 10, then one row per algorithm, in the same order and with the same values as the table above, times included.
+
+<img src="screenshots/iteration%205/t18_exported_csv_file.png" width="700">
+
+**File open in another program (part 4).** The same file was locked the way Excel locks a file it has open, then exported to again. The status bar shows the message instead of the program crashing, and it stays on screen 3. The message is longer than the status bar, so it wraps onto a second line under the grid. The window is the same width as in the screenshot above.
+
+<img src="screenshots/iteration%205/export_file_open_elsewhere_message.png" width="700">
+
+### 5.6 Still to do
+
+- **Update Figure 5** (the class diagram): add `exportCSV()` and `csvRows()` to the `Metrics` class.
+- **Update Figure 7** (the data flow diagram): add the "exported metrics (CSV)" flow from the Metrics Calculator to the User.
+- **Update the table in Section 2.3** so Try Another Grid and Back to Editor have a row each: Try Another Grid clears the grid and the stored results and returns to the editor; Back to Editor keeps both (see 5.2).

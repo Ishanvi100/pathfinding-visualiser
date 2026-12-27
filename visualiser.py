@@ -1,4 +1,5 @@
 import tkinter as tk
+from tkinter import filedialog
 from tkinter import font as tkfont
 from tkinter import ttk
 
@@ -133,8 +134,12 @@ class Visualiser:
         self.canvas = tk.Canvas(root, width=CANVAS_SIZE, height=CANVAS_SIZE, bg="white")
         self.canvas.pack(padx=5)
         self.buildLegend()
-        self.statusLabel = tk.Label(root, text="", anchor="w")
+        # width=1 stops a long message from making the window wider. Instead the
+        # text wraps onto more lines, at whatever width the window already is.
+        self.statusLabel = tk.Label(root, text="", anchor="w", justify="left",
+                                    width=1, wraplength=CANVAS_SIZE)
         self.statusLabel.pack(fill="x", padx=5, pady=5)
+        self.statusLabel.bind("<Configure>", self.wrapStatus)
         self.rectangles = {}
         self.labels = {}
         self.steps = []
@@ -283,16 +288,19 @@ class Visualiser:
         self.moreLabel.pack(fill="x", padx=5, pady=(2, 5))
 
     def buildResultsScreen(self):
-        # Screen 3. Built now but not packed until View Results is pressed.
+        # Screen 3, laid out as in Figure 3: the summary line across the top, the
+        # grid on the left, and a right-hand column with the comparison table and,
+        # under it, the button panel. Built now but not packed until View Results.
         controls = tk.Frame(self.root)
         self.resultsControls = controls
-        self.backToEditorButton = tk.Button(controls, text="Back to Editor")
-        self.backToEditorButton.pack(side="left")
         self.summaryLabel = tk.Label(controls, text="", anchor="w")
-        self.summaryLabel.pack(side="left", padx=(15, 0))
+        self.summaryLabel.pack(side="left")
 
-        panel = tk.LabelFrame(self.root, text="Comparison")
+        side = tk.Frame(self.root)
+        self.resultsSide = side
+        panel = tk.LabelFrame(side, text="Comparison")
         self.comparisonPanel = panel
+        panel.pack(fill="x")
         font = tkfont.nametofont("TkDefaultFont")
         self.comparisonTable = ttk.Treeview(
             panel, columns=[key for key, _, _ in COMPARISON_COLUMNS], show="headings",
@@ -307,6 +315,18 @@ class Visualiser:
         self.notRunLabel = tk.Label(panel, text=NOT_RUN_NOTE, anchor="w")
         self.notRunLabel.pack(fill="x", padx=5, pady=(2, 5))
 
+        # The button panel, stacked in Figure 3's order. Export Metrics is at the
+        # top, straight under the table it exports.
+        buttons = tk.LabelFrame(side)
+        self.resultsButtons = buttons
+        buttons.pack(fill="x", pady=(10, 0))
+        self.exportButton = tk.Button(buttons, text="Export Metrics")
+        self.tryAnotherGridButton = tk.Button(buttons, text="Try Another Grid")
+        self.backToEditorButton = tk.Button(buttons, text="Back to Editor")
+        for button in (self.exportButton, self.tryAnotherGridButton, self.backToEditorButton):
+            button.pack(fill="x", padx=5, pady=(5, 0))
+        self.backToEditorButton.pack_configure(pady=5)
+
     def showResults(self, name, results, names):
         # results maps algorithm names to Metrics; names gives the row order.
         self.summaryLabel.config(text=summaryText(name, results[name]))
@@ -319,7 +339,7 @@ class Visualiser:
         self.metricsPanel.pack_forget()
         self.statePanel.pack_forget()
         self.resultsControls.pack(fill="x", padx=5, pady=5, before=self.canvas)
-        self.comparisonPanel.pack(side="right", anchor="n", padx=(0, 5), before=self.canvas)
+        self.resultsSide.pack(side="right", anchor="n", padx=(0, 5), before=self.canvas)
 
     def comparisonRows(self):
         # The text in each row of the comparison table, top to bottom.
@@ -354,7 +374,7 @@ class Visualiser:
         self.metricsPanel.pack_forget()
         self.statePanel.pack_forget()
         self.resultsControls.pack_forget()
-        self.comparisonPanel.pack_forget()
+        self.resultsSide.pack_forget()
         self.editingControls.pack(fill="x", padx=5, pady=5, before=self.canvas)
 
     def setAlgorithmChoices(self, names):
@@ -454,6 +474,22 @@ class Visualiser:
         for column in self.grid.nodes:
             for node in column:
                 self.updateCell(node)
+
+    def askSaveFilename(self):
+        # Returns the chosen file name, or an empty string if the user cancels.
+        return filedialog.asksaveasfilename(
+            parent=self.root, title="Export metrics", defaultextension=".csv",
+            filetypes=[("CSV files", "*.csv"), ("All files", "*.*")],
+        )
+
+    def wrapStatus(self, event=None):
+        # Called whenever the status bar changes size: wrap the text at its
+        # width, less the label's border and padding on each side.
+        label = self.statusLabel
+        edges = 2 * sum(int(label.cget(option)) for option in ("borderwidth", "highlightthickness", "padx"))
+        width = max(label.winfo_width() - edges, 1)
+        if int(label.cget("wraplength")) != width:
+            label.config(wraplength=width)
 
     def setStatus(self, text):
         self.statusLabel.config(text=text)
