@@ -1601,9 +1601,9 @@ All screenshots are in `screenshots/iteration 4/`.
 ## Iteration 5: metrics (in progress)
 
 **Started:** Sunday 27 December 2026
-**Aim:** Work out metrics after each run, store them, and show them on a results screen (screen 3) to compare the algorithms. Then export the comparison to a CSV file, lay screen 3 out as in Figure 3, and add the Random Maze button from Section 2.1.
+**Aim:** Work out metrics after each run, store them, and show them on a results screen (screen 3) to compare the algorithms. Then export the comparison to a CSV file, lay screen 3 out as in Figure 3, add the Random Maze button from Section 2.1, and let the user draw walls and weights by clicking and dragging.
 
-**What iteration 5 is about, in short.** By the end of iteration 4 the program could run BFS, Dijkstra's and A* and replay them step by step. Nothing stayed afterwards, though: the live metrics disappeared when the user pressed Stop, so there was no way to put the three algorithms side by side. Iteration 5 adds that in four parts, each building on the one before, and then a fifth, the random maze from Section 2.1:
+**What iteration 5 is about, in short.** By the end of iteration 4 the program could run BFS, Dijkstra's and A* and replay them step by step. Nothing stayed afterwards, though: the live metrics disappeared when the user pressed Stop, so there was no way to put the three algorithms side by side. Iteration 5 adds that in four parts, each building on the one before, and then two more: the random maze from Section 2.1, and click-and-drag:
 
 | Part | What it adds | Main file |
 |---|---|---|
@@ -1612,6 +1612,7 @@ All screenshots are in `screenshots/iteration 4/`.
 | 3 | Screen 3, Results and Comparison, which shows the run's summary, the final grid with the path, and a table comparing every algorithm run on this grid | `visualiser.py`, `controller.py` |
 | 4 | An Export Metrics button on screen 3 that saves the comparison table as a CSV file, written by `Metrics.exportCSV()`. Screen 3 is laid out as in Figure 3, with a button panel under the table, and a Try Another Grid button is added. The status bar now wraps long messages | `metrics.py`, `visualiser.py`, `controller.py` |
 | 5 | A Random Maze button on screen 1 that builds a maze by recursive backtracking, using a stack. Every maze it makes can be solved | `maze.py`, `visualiser.py`, `controller.py` |
+| 6 | Click-and-drag on screen 1: holding the mouse button down and moving paints walls or weights (or removes them) along the way, instead of one click per cell | `controller.py` |
 
 **What now happens when the user runs an algorithm:**
 1. **Run** is pressed. The controller calls `Metrics.measure`, which runs the algorithm, times it, and returns the steps, the path and a `Metrics` object (part 1).
@@ -1623,6 +1624,7 @@ All screenshots are in `screenshots/iteration 4/`.
 7. **Export Metrics** on screen 3 saves the comparison table as a CSV file, in a place the user chooses (part 4).
 8. **Try Another Grid** on screen 3 returns to screen 1 with a blank grid of the same size and `comparisonResults` emptied, to start a new comparison (part 4).
 9. **Random Maze** on screen 1 replaces the grid with a new maze, with the start and end already placed, so Run can be pressed straight away (part 5).
+10. **Clicking and dragging** on screen 1 paints walls or weights along the mouse's path, or removes them, depending on what the first click did (part 6).
 
 How the three screens now connect:
 
@@ -1648,6 +1650,7 @@ How the three screens now connect:
 | 4 | Screen 3 laid out as in Figure 3: the summary line across the top, the grid on the left, and on the right the comparison table with a button panel under it (Export Metrics, Try Another Grid, Back to Editor). Try Another Grid is new: it clears the grid and the stored results and returns to the editor. T17 tested | `visualiser.py`, `controller.py`, `tests/test_results_screen.py`, `tests/test_export.py`, `screenshots/iteration 5/` | 60bd38b |
 | 4 | The status bar wraps a long message onto more lines, instead of making the window wider | `visualiser.py`, `tests/test_status_wrap.py`, `screenshots/iteration 5/` | 60bd38b |
 | 5 | Random Maze (Section 2.1): a `MazeGenerator` class that builds a maze by recursive backtracking with a stack, and a Random Maze button next to Clear Grid. Every maze can be solved; on an even grid size the last row and column stay walls; the start and end are placed in opposite corners. T20 run | `maze.py`, `visualiser.py`, `controller.py`, `tests/test_maze.py`, `tests/terminal_t20.py`, `screenshots/iteration 5/` | not yet committed |
+| 6 | Click-and-drag: `<B1-Motion>` bound on the canvas. The drag only acts when the mouse moves into a new cell, and paints rather than toggles, following the first click (walls made → makes walls; a wall removed → removes walls; the same for weights). Ignored in Set Start and Set End modes, and follows decision table 9.1. Cells the mouse jumps over are filled in along a straight line | `controller.py`, `tests/test_drag.py`, `screenshots/iteration 5/` | not yet committed |
 
 ### 5.2 How the main parts work
 
@@ -2021,6 +2024,72 @@ ENDFUNCTION
 
 *Section 2.1, Random Maze.* Builds a maze by recursive backtracking and places the start and end in opposite corners. Grids can be any size from 5 to 100; on an even size the last row and column stay walls.
 
+**Click-and-drag (part 6).** Until now every wall or weight needed its own click. Now the user can hold the mouse button down and drag across the grid.
+
+- **Binding.** The canvas now has `<B1-Motion>` bound as well as `<Button-1>`. Tkinter sends `<B1-Motion>` every time the mouse moves while button 1 is held. `<ButtonRelease-1>` ends the drag. The mouse position is turned into a cell the same way as for a click: divide by the cell's width and height, and round down.
+- **Only when the mouse moves into a new cell.** `<B1-Motion>` fires for every pixel the mouse moves, so a cell 30 pixels wide gets about 30 events. If each one toggled the cell, it would flick between wall and empty all the way across. The controller remembers the last cell (`lastDragCell`), and an event in the same cell returns straight away.
+- **Paint, don't toggle.** The first click decides what the whole drag does, and is stored in `dragAdding`:
+  - `True`: the click **added** a wall (or weight), so the drag adds them. Cells that are already walls are left as they are.
+  - `False`: the click **removed** one, so the drag removes them. Empty cells are left empty.
+  - `None`: the drag doesn't paint at all.
+
+  To do this without writing the rules twice, each cell the drag reaches is given to the same `applyMode` as a click, but only if a click there would go the same way as the first click. So painting walls turns a weight into a wall (a click would), and removing walls leaves weights alone (a click in Wall mode would never make a weight empty). Weight mode works the same way.
+- **Set Start and Set End.** The drag is ignored: `dragAdding` stays `None`, so only the first click moves the start or end.
+- **Decision table 9.1 still applies to every cell of a drag.**
+  - **Rule 1:** on screens 2 and 3 the first click shows the usual message and doesn't start a drag, so nothing is painted. The drag doesn't show the message again for every cell.
+  - **Rule 2:** cells outside the grid are skipped. If the mouse leaves the grid and comes back, painting carries on.
+  - **Rule 3:** the drag goes over the start and end without changing them, and carries on past them.
+  - **A5:** every cell the drag changes empties `comparisonResults`, like a click. Moving over cells that are already painted changes nothing, so nothing is emptied.
+- **A click that is turned down** (rules 1 to 3) also clears `dragAdding`, so it can never carry on an earlier drag.
+- **Decision: filling in cells the mouse jumps over.** The first check with the real mouse found that fast drags left gaps (problem 22). When the mouse moves quickly, Windows only reports where it is now, not every pixel it passed. On a 100 × 100 grid the cells are only 6 pixels wide, so the mouse can jump several cells between two events:
+
+  | Mouse movement per event | Cells painted out of 90 |
+  |---|---|
+  | 2 pixels | 57 |
+  | 6 pixels | 22 |
+  | 12 pixels | 10 |
+  | 24 pixels | 6 |
+
+  So when the mouse arrives in a new cell, the drag now paints every cell on the straight line from the last cell to this one, using **Bresenham's line algorithm**. This still follows the plan: it only acts on cells the mouse has moved into, and it still paints rather than toggles. A slow drag is unchanged, because the line between two neighbouring cells is just the new cell.
+  - **How Bresenham's algorithm works.** It walks from one cell to the other one step at a time. `error` keeps track of how far the cells so far are from the true line. At each step it moves along x, along y, or both (diagonally), whichever keeps the cells closest to the true line. It only uses whole numbers, adding and comparing, so it is fast and exact.
+  - When the line passes exactly halfway between two cells, either is equally close. This version picks one way; the other way would also be a correct line with no gaps.
+
+**The part 6 code.**
+
+*1. The bindings and the drag's state:* in `Controller.__init__`.
+
+<img src="screenshots/iteration%205/code_drag_bindings.png" width="650">
+
+- **Lines 67–69:** a click, a drag and the release each have their own method.
+- **Lines 72–73:** `dragAdding` (`True`, `False` or `None`, explained above) and `lastDragCell`, the cell the mouse was last in.
+
+*2. The first click decides what the drag does:* `handleGridClick`.
+
+<img src="screenshots/iteration%205/code_handle_grid_click_drag_start.png" width="650">
+
+- **Line 265:** every click starts by clearing `dragAdding`, so a click that is turned down by rules 1 to 3 never starts a drag.
+- **Lines 283–286:** only in Wall and Weight mode (`PAINT_TYPES`): `dragAdding` is `True` if the cell isn't that type yet, so this click adds one, and `False` if it is, so this click removes it. This is worked out before line 287 changes the cell.
+
+*3. The drag:* `handleGridDrag`, `paintCell` and `endDrag`.
+
+<img src="screenshots/iteration%205/code_handle_grid_drag.png" width="650">
+
+- **Lines 294–295:** no painting if the first click didn't start one, or if the program is no longer on screen 1.
+- **Lines 298–300:** still in the same cell, so nothing to do. This is what stops one cell changing on every pixel.
+- **Lines 301–307:** remembers the new cell, then paints every cell on the line from the last cell to this one. `[1:]` leaves out the first cell, the last one, which was already painted.
+- **Lines 310–314:** rules 2 and 3: outside the grid, or the start or end, are skipped.
+- **Lines 315–319:** paint, don't toggle. `adds` is what a click here would do. If it doesn't match the first click, the cell is left alone.
+- **Lines 320–321:** the same `applyMode` as a click, then A5.
+- **Lines 323–325:** releasing the button ends the drag.
+
+*4. The line between two cells:* `lineCells`, a function on its own at the top of `controller.py`, so it can be tested without a window.
+
+<img src="screenshots/iteration%205/code_line_cells.png" width="600">
+
+- **Lines 39–43:** the distance to go in x and y (dy is kept negative), which way to step in each, and the starting error.
+- **Lines 44–47:** adds each cell, and stops at the last one.
+- **Lines 48–54:** `doubled` is twice the error. If it is at least `dy`, step along x; if it is at most `dx`, step along y; if both, the step is diagonal.
+
 ### 5.3 Problems found and fixed
 
 | # | Where | What happened | Why | Change | Result |
@@ -2043,6 +2112,12 @@ ENDFUNCTION
 | 16 | Part 5: comment in `maze.py` | The comment above the start and end said the end goes in "the room furthest from it" | It goes in the room in the far corner, which isn't always the room furthest along the maze from the start | Changed to "the room in the far corner" | The comment matches the code |
 | 17 | Part 5: `tests/test_maze.py` | Two helper names, `paperGrid_like` and `paperGrid_and_run`, didn't follow the camelCase used everywhere else, and `paperGrid` was imported but never used | Written in a hurry when the tests were first drafted | Renamed (the first was replaced by a plain list, the second became `placeStartEndAndRun`) and the import removed, before anything was committed | The tests read like the rest |
 | 18 | Evidence: part 4 code screenshots | After the Random Maze changes, the part 4 code screenshots were taken again with new line numbers, and the numbers in 5.2 changed to match. Those screenshots had already been committed with part 4 (60bd38b), so this overwrote committed evidence | New lines had been added above that code (the Random Maze button and the maze generator in the controller), and it wasn't checked whether the screenshots were committed before replacing them | The committed screenshots were put back from git, and the line numbers in 5.2 changed back. Part 4's screenshots and line numbers show the code as it was when part 4 was committed, like part 3's | The committed evidence is unchanged |
+| 19 | Part 6: `tests/test_drag.py` | A new test, "moves inside one cell don't look at the grid again", failed on the program: it expected the next new cell to be looked up once, but it was looked up twice | The test was wrong. The new cell is checked once by the drag, and again by `setObstacle` when it is painted | The test now checks that the new cell is looked up, without counting how often | Passes, and still catches the two broken versions it was written for |
+| 20 | Part 6: `tests/test_drag.py` | A new test of `lineCells` expected (0, 0), (1, 0), (2, 1), (3, 1), (4, 2) for the line to (4, 2), but the program gave (0, 0), (1, 1), (2, 1), (3, 2), (4, 2) | The line passes exactly halfway between two cells at x = 1 and x = 3. The expected answer was worked out rounding down there, and Bresenham's algorithm rounds up. Both are correct lines, so the test was wrong | The test now uses lines that never pass exactly halfway, to (5, 2) and (2, 5), so only one answer is right | Passes |
+| 21 | Part 6: checking against broken versions | Adding three new broken versions to the checking script failed, and the script ran with its old list instead | The new versions were written into the script from a one-line command, and the code inside them had been escaped wrongly | The change was made with a separate script file instead | All 14 broken versions ran |
+| 22 | Part 6: the drag (program) | In the first check with the real mouse, fast drags on a 100 × 100 grid left gaps: as few as 6 of 90 cells were painted | When the mouse moves quickly, Windows only reports where it is now, so the mouse jumps over cells, which are only 6 pixels wide on 100 × 100 | The drag paints every cell on the straight line from the last cell to the new one, with Bresenham's line algorithm (see 5.2) | The automated tests of jumps over many cells pass; the real-mouse check needs running again (problem 24) |
+| 23 | Evidence: code screenshot of the bindings | The line numbers in the picture were one too low | The lines asked for started on a blank line. The program that draws the picture drops a blank first line, but still numbered from it | Taken again starting on line 67. The other code screenshots all start on a line of code, so they were right | The numbers match the file |
+| 24 | Part 6: second check with the real mouse | 7 of the 10 checks failed, and then taking the screenshot failed with "screen grab failed" | The Windows screen had locked overnight. While it is locked, the real mouse can't reach the window and nothing on screen can be captured, so the check couldn't work. It was nothing to do with the program | Not run again yet (5.6). Two broken versions also timed out at about the same time; run again on their own, both were caught | – |
 
 **Problem 11, the code change.**
 
@@ -2071,7 +2146,7 @@ Metrics.exportCSV(filename, self.comparisonResults, list(ALGORITHMS))
 self.exportButton = tk.Button(controls, text="Export Metrics")
 ```
 
-**Problems 1, 3, 7, 8, 12, 14, 16 and 18 were in the write-up, the comments and the evidence**, not in the program. Problem 4 was an iteration 1 test that no longer matched a deliberate change, and problem 13 was a test helper that no longer worked after a deliberate change. Problems 5, 6, 9, 10 and 17 were mistakes in the new test and check scripts: in each, the program was right and the test or check was wrong. Problem 11 was the program not using the design's names, found before it was committed. Problem 15 was the one problem in the program itself: the status bar had always been able to widen the window, but no message was long enough to show it until part 4.
+**Problems 1, 3, 7, 8, 12, 14, 16, 18 and 21 were in the write-up, the comments, the evidence and the checking scripts**, not in the program. Problem 4 was an iteration 1 test that no longer matched a deliberate change, and problem 13 was a test helper that no longer worked after a deliberate change. Problems 5, 6, 9, 10 and 17 were mistakes in the new test and check scripts: in each, the program was right and the test or check was wrong. Problem 11 was the program not using the design's names, found before it was committed. Problems 15 and 22 were the problems in the program itself. The status bar had always been able to widen the window, but no message was long enough to show it until part 4; and fast drags left gaps, which was only found with the real mouse. Problems 19 and 20 were mistakes in new tests, problem 23 in the evidence, and problem 24 was the computer, not the program.
 
 ### 5.4 Testing
 
@@ -2101,6 +2176,13 @@ self.exportButton = tk.Button(controls, text="Export Metrics")
 | 5 | Always solvable | Mazes on 9 sizes from 5 to 100 (10 each run with BFS) and on 4 rectangles | Every open cell reachable from the start; exactly one route between rooms; BFS finds a path every time | As expected | Pass |
 | 5 | Even size | 6, 8, 10, 20, 50 and 100 | The last row and column are walls; the end is in the last room, (18, 18) on 20 × 20 | As expected | Pass |
 | 5 | Largest grid | 100 × 100 | Builds without crashing | Built in about 21–27 ms | Pass |
+| 6 | Drag paints walls | Wall mode, press on an empty cell and drag along a row | Every cell passed over becomes a wall; nothing else changes | As expected | Pass |
+| 6 | Drag removes walls | Press on a wall and drag | Walls passed over removed; empty cells stay empty | As expected | Pass |
+| 6 | One change per cell | Many pixel moves inside one cell, and back and forth over painted cells | Each cell changed once and never toggled back | As expected | Pass |
+| 6 | Weights | Weight mode, the same two drags | Weights painted, then removed; walls left alone when removing | As expected | Pass |
+| 6 | Set Start and Set End | Press and drag | Only the pressed cell becomes the start (or end) | As expected | Pass |
+| 6 | Decision table 9.1 | Drags on screens 2 and 3, off the grid, and over the start and end | Nothing painted on screens 2 and 3; outside the grid skipped; start and end skipped and the drag carries on | As expected | Pass |
+| 6 | Fast drag | One mouse event jumping several cells | Every cell on the line between painted | As expected in the automated tests; the real mouse check to be run again | Pass (automated) |
 | 4 | Cancel | Export Metrics, then Cancel in the save dialog | No file written; nothing else changes | As expected | Pass |
 | 4 | T18: export metrics to CSV | After T17 (BFS, Dijkstra's and A* run on the paper grid), Export Metrics, saved as `t18_real` with no extension typed | `t18_real.csv` created, with the header row, then BFS (10, 4, 11), Dijkstra's (11, 6, 5) and A* (7, 6, 5), each row matching the table on screen; no blank lines | As expected | Pass |
 | 4 | File open in another program | The same file locked the way Excel locks a file it has open, then Export Metrics to it again | "Could not save the file. Close it if it is open in another program, such as Excel, and try again."; no crash; still on screen 3; the file unchanged | As expected | Pass |
@@ -2114,7 +2196,7 @@ self.exportButton = tk.Button(controls, text="Export Metrics")
 
 <img src="screenshots/iteration%205/tests_results_screen_verbose.png" width="700">
 
-**Automated tests: 1,066, all passing** (`py -m pytest`), including 29 in `tests/test_metrics.py`, 23 in `tests/test_comparison.py`, 33 in `tests/test_results_screen.py`, 20 in `tests/test_export.py`, 10 in `tests/test_status_wrap.py` and 82 in `tests/test_maze.py`. The screenshots above were taken after part 3, when there were 946; the part 4 tests are shown in their own screenshots below.
+**Automated tests: 1,110, all passing** (`py -m pytest`), including 29 in `tests/test_metrics.py`, 23 in `tests/test_comparison.py`, 33 in `tests/test_results_screen.py`, 20 in `tests/test_export.py`, 10 in `tests/test_status_wrap.py`, 82 in `tests/test_maze.py` and 44 in `tests/test_drag.py`. The screenshots above were taken after part 3, when there were 946; the part 4 tests are shown in their own screenshots below.
 
 **Metrics (17 tests, part 1).**
 
@@ -2416,6 +2498,63 @@ Versions that would loop forever, such as never popping the stack, weren't tried
 
 All 33 passed.
 
+**Click-and-drag (44 tests, part 6).** In `tests/test_drag.py`. Tkinter doesn't deliver mouse events to the hidden window the tests use, so the tests call the click, drag and release methods directly, with the mouse positions a real drag would give: one pixel at a time from the centre of one cell to the centre of another, or one big jump. The real mouse was tested separately (below).
+
+| Test | Checks |
+|---|---|
+| Bindings | `<Button-1>`, `<B1-Motion>` and `<ButtonRelease-1>` are bound on the canvas |
+| `lineCells` | Along a row, a column, backwards, diagonally both ways, shallow and steep lines, and a single cell; on five lines in all directions, no gaps, the right ends and the right number of cells |
+| Walls | A drag from an empty cell paints walls along the row; a drag from a wall removes them |
+| One change per cell | Every pixel inside one cell leaves it a wall; each new cell is changed exactly once, in order; moves inside a cell don't look the cell up again |
+| Paint, don't toggle | Back and forth three times leaves the cells painted; existing walls stay walls; empty cells stay empty when removing |
+| Walls and weights | Painting walls covers weights, as a click does; removing walls leaves weights |
+| Directions | Down a column and diagonally |
+| Jumps | A jump of several cells in one event paints every cell between; a diagonal jump paints exactly the line; a jump over the start and end skips them; a jump back from off the grid paints only cells on it; a jump that removes walls |
+| Weights | Weight mode paints weights, and a drag from a weight removes weights only |
+| Set Start and Set End | The drag is ignored; only the pressed cell is the start (or end) |
+| Rule 3 | The drag skips the start and end and carries on; a press on the start doesn't start a drag |
+| Rule 2 | Off the grid and back on carries on; a press outside the grid doesn't start a drag |
+| Rule 1 | No painting on screen 2 (with the rule 1 message) or screen 3; a drag that carries on into a run paints nothing more |
+| Ending | Releasing ends the drag; each drag follows its own first click; a click that is turned down ends an earlier drag |
+| Redrawing and A5 | Painted cells are redrawn; a drag that changes a cell empties `comparisonResults`; moving over cells already painted keeps them |
+
+**Checking the tests against broken versions.** 12 of 14 were caught. Two timed out when the computer was busy (problem 24); run again on their own, both were caught.
+
+| Broken version | Tests failed |
+|---|---|
+| `<B1-Motion>` not bound | 1 |
+| `<ButtonRelease-1>` not bound | 1 |
+| No same-cell check | 0 (see below) |
+| Toggles instead of painting | 7 |
+| Paints in Set Start and Set End too | 2 |
+| Paints over the start and end | 2 |
+| A turned-down click still starts a drag | 1 |
+| Paints on screens 2 and 3 | 1 |
+| Releasing doesn't end the drag | 1 |
+| The drag doesn't empty the results | 1 |
+| `lastDragCell` not updated | 1 |
+| No line: only the cell under the mouse | 5 |
+| The line leaves out the first new cell | 21 |
+| Bresenham's step test `>=` changed to `>` | 0 (see below) |
+
+The two not caught can't be caught by any test, because they don't change what the program does:
+- **No same-cell check:** a move inside the same cell gives a line of one cell, and `[1:]` leaves that out, so nothing is painted either way. The check is kept because it makes the rule from the plan clear and skips working out the line.
+- **`>` instead of `>=`:** this only changes which of two equally close cells is chosen when the line passes exactly halfway. Every line within 6 cells was compared: 28 came out different, and all 28 were still correct lines with no gaps.
+
+Before the line was added, the first 11 broken versions were also run. Three weren't caught at first (no same-cell check, `lastDragCell` not updated, and a turned-down click still starting a drag), so two tests were added: moves inside one cell must not look the cell up again, and a turned-down click must end an earlier drag. Both versions were then caught.
+
+**With the real mouse.** A new script dragged the real mouse across the program's window, moving it 2 pixels at a time, on a 20 × 20 grid. The first run, before the line was added, passed 11 of 12 checks:
+- a wall drag along a row painted 16 walls with no gaps, and left the cells either side alone;
+- a drag down column 2 that started on a wall, (2, 2), removed that wall and painted nothing; a drag down column 5 painted walls;
+- a click without moving removed just that one wall;
+- in Weight mode, a drag painted 7 weights along a row, and a drag starting on a weight removed 4 of them;
+- dragging back and forth three times left the cells as walls;
+- in Set Start mode the drag was ignored;
+- a wall drag along the bottom row skipped the start and end and carried on;
+- on screen 2 a drag changed nothing and showed the rule 1 message.
+
+The one that failed was a drag on a 100 × 100 grid, which left gaps (problem 22, measured in 5.2). The line was added, and the script was changed so that the fast drags (2, 6, 12 and 24 pixels per event, and a fast diagonal) must paint every cell. That second run couldn't work because the screen was locked (problem 24), so it still needs to be run (5.6).
+
 ### 5.5 Evidence
 
 All screenshots are in `screenshots/iteration 5/`. The code screenshots for every part are in 5.2 and the test-run screenshots in 5.4; this section has the program's output: the metrics in the terminal (part 1), screen 3 (parts 3 and 4), the exported CSV file and the error message (part 4), and the random mazes and T20 in the terminal (part 5). There are none for part 2, as nothing on screen showed `comparisonResults` until part 3; the tests in 5.4 are the evidence.
@@ -2474,10 +2613,20 @@ This screenshot replaces an earlier one that only showed the paper grid. That on
 
 <img src="screenshots/iteration%205/t20_terminal.png" width="550">
 
+**Click-and-drag (part 6).** Drawn with the real mouse on 20 × 20. Each long wall was one drag. The wall along the top starts at x = 3 because a later drag down column 2 started on its first cell, (2, 2), so it removed that one wall. In the middle row, a click without moving removed the wall at (8, 8). The three weights are what is left of seven painted by one drag in Weight mode, after a drag starting on a weight removed four. On the bottom row, a wall drag went over the start (green) and end (red) without changing them and carried on. This was taken before the line was added, but a slow drag like these is the same either way.
+
+<img src="screenshots/iteration%205/drag_walls_weights_start_end_20x20.png" width="650">
+
+**The gaps that fast drags left (part 6, before the fix).** On 100 × 100, each row was one drag from x = 5 to x = 94, faster on each row down: 2, 6, 12 and 24 pixels per mouse event. Most cells were jumped over (problem 22). The same drags after the fix still need a screenshot (5.6).
+
+<img src="screenshots/iteration%205/drag_gaps_before_line_fix_100x100.png" width="650">
+
 ### 5.6 Still to do
 
 - **Update Figure 5** (the class diagram): add `exportCSV()` and `csvRows()` to the `Metrics` class.
 - **Update Figure 7** (the data flow diagram): add the "exported metrics (CSV)" flow from the Metrics Calculator to the User.
+- **Run the real-mouse drag check again** with the screen unlocked (problem 24), to check that fast drags on 100 × 100 now paint every cell, and take the "after" screenshot.
+- **Click-and-drag in the design:** add filling in the cells the mouse jumps over, with Bresenham's line algorithm, as it wasn't in the plan.
 - **Random maze in the design** (the text is ready in 5.2):
   - add the pseudocode and the sentence on why recursive backtracking was chosen to Section 4.2;
   - add `MazeGenerator` to Figure 5's notes;
