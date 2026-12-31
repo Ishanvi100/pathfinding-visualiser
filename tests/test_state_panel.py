@@ -276,6 +276,7 @@ def test_panel_follows_every_way_the_step_changes(app, algorithmName):
     grid.setStart(2, 2)
     grid.setEnd(9, 9)
     grid.setWeight(4, 4)
+    controller.updateRunButton()  # set straight on the grid, so Run is enabled as a click would
     choose(visualiser, algorithmName)
 
     visualiser.runButton.invoke()                 # Run: step 1

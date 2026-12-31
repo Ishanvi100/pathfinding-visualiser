@@ -1,9 +1,11 @@
+"""The view: draws the grid and every screen's controls, and replays a run.
+It never changes the grid itself; the controller does that."""
 import tkinter as tk
 from tkinter import filedialog
 from tkinter import font as tkfont
 from tkinter import ttk
 
-CANVAS_SIZE = 600
+CANVAS_SIZE = 600  # the grid is always drawn 600 x 600 pixels, whatever its size
 
 COLOURS = {
     "empty": "#FFFFFF",
@@ -65,6 +67,7 @@ COMPARISON_COLUMNS = [
 ]
 NOT_RUN_NOTE = f"{NO_VALUE} = not run on this grid yet"
 
+# What the replay has done to each node so far (see displayStateAt).
 UNTOUCHED = "untouched"
 FRONTIER = "frontier"
 VISITED = "visited"
@@ -72,23 +75,25 @@ PATH = "path"
 
 
 def formatValue(value):
+    """A value for a table cell: a dash for None."""
     return NO_VALUE if value is None else str(value)
 
 
 def stateRow(entry):
-    # A snapshot entry (node, g, h, f) as the text shown in each column.
+    """A snapshot entry (node, g, h, f) as the text shown in each column."""
     node, g, h, f = entry
     return (f"({node.x}, {node.y})", formatValue(g), formatValue(h), formatValue(f))
 
 
 def moreText(step):
-    # The snapshot stops at 20 entries; queueSize counts all of them.
+    """The line under the state table. The snapshot stops at 20 entries;
+    queueSize counts all of them."""
     hidden = step.queueSize - len(step.queueSnapshot)
     return f"and {hidden} more" if hidden > 0 else ""
 
 
 def summaryText(name, metrics):
-    # Screen 3's summary line for the run just watched.
+    """Screen 3's summary line for the run just watched."""
     steps = f"{name}: {metrics.nodesVisited} steps taken"
     if metrics.pathLength == 0:
         return f"{steps} · No path found"
@@ -96,14 +101,16 @@ def summaryText(name, metrics):
 
 
 def comparisonRow(name, metrics):
-    # One row of the comparison table; dashes if the algorithm hasn't been run.
+    """One row of the comparison table; dashes if the algorithm hasn't been run."""
     if metrics is None:
         return (name, NO_VALUE, NO_VALUE, NO_VALUE, NO_VALUE)
     return (name, str(metrics.nodesVisited), str(metrics.pathLength), str(metrics.pathCost),
             f"{metrics.timeElapsed:.3f}")
 
 
-def displayStateAt(grid, steps, i, path):
+def displayStateAt(grid, steps, i, finalPath):
+    """The state of every node after step i, worked out from the start. The path
+    is only shown on the last step."""
     if i < 0 or i >= len(steps):
         raise ValueError("Step index out of range")
     state = {}
@@ -112,19 +119,23 @@ def displayStateAt(grid, steps, i, path):
             state[node] = UNTOUCHED
     for k in range(i + 1):
         applyStep(state, steps[k])
-    if i == len(steps) - 1 and path:
-        for node in path:
+    if i == len(steps) - 1 and finalPath:
+        for node in finalPath:
             state[node] = PATH
     return state
 
 
 def applyStep(state, step):
+    """Mark the new frontier nodes, then the expanded node, as one step does."""
     for node in step.newFrontier:
         state[node] = FRONTIER
     state[step.currentNode] = VISITED
 
 
 class Visualiser:
+    """The window: the grid canvas, the controls for each screen, the legend
+    and the status bar."""
+
     def __init__(self, root, grid):
         self.root = root
         self.grid = grid
@@ -142,14 +153,15 @@ class Visualiser:
         self.statusLabel.bind("<Configure>", self.wrapStatus)
         self.rectangles = {}
         self.labels = {}
-        self.steps = []
-        self.path = []
+        self.steps = []          # List of Step: the run being replayed
+        self.finalPath = []      # List of Node: that run's path, shown on the last step
         self.algorithmName = ""
-        self.currentStep = None
-        self.state = None
+        self.currentStep = None  # index into steps, or None on screen 1
+        self.state = None        # each node's replay state, or None on screen 1
         self.drawGrid()
 
     def buildControls(self):
+        """Screen 1's controls along the top."""
         controls = tk.Frame(self.root)
         controls.pack(fill="x", padx=5, pady=5)
         self.editingControls = controls
@@ -195,6 +207,7 @@ class Visualiser:
         self.runButton.pack(side="left", padx=(10, 0))
 
     def buildLegend(self):
+        """A coloured square and a label for each cell colour, under the grid."""
         legend = tk.Frame(self.root)
         legend.pack(fill="x", padx=5, pady=(5, 0))
         self.legend = legend
@@ -213,11 +226,12 @@ class Visualiser:
             self.legendSwatches[text] = swatch
 
     def legendColour(self, text):
+        """The colour of one legend square (used by the tests)."""
         swatch = self.legendSwatches[text]
         return swatch.itemcget(swatch.find_all()[0], "fill")
 
     def buildPlaybackControls(self):
-        # Built now but not packed: they only appear on screen 2.
+        """Screen 2's controls. Built now but not packed: they only appear on screen 2."""
         controls = tk.Frame(self.root)
         self.playbackControls = controls
 
@@ -248,8 +262,9 @@ class Visualiser:
         self.buildStatePanel()
 
     def buildMetricsPanel(self):
-        # Also only shown on screen 2. Fixed widths stop the labels shifting
-        # as the numbers grow (a 100x100 grid can reach "Step 10000 of 10000").
+        """The live metrics, only shown on screen 2."""
+        # Fixed widths stop the labels shifting as the numbers grow (a 100x100
+        # grid can reach "Step 10000 of 10000").
         panel = tk.LabelFrame(self.root, text="Live metrics")
         self.metricsPanel = panel
 
@@ -266,7 +281,8 @@ class Visualiser:
         self.stepLabel.pack(side="left")
 
     def buildStatePanel(self):
-        # Only shown on screen 2, to the right of the grid.
+        """The internal state panel: the queue, only shown on screen 2, to the
+        right of the grid."""
         panel = tk.LabelFrame(self.root, text="Internal state")
         self.statePanel = panel
 
@@ -290,9 +306,9 @@ class Visualiser:
         self.moreLabel.pack(fill="x", padx=5, pady=(2, 5))
 
     def buildResultsScreen(self):
-        # Screen 3, laid out as in Figure 3: the summary line across the top, the
-        # grid on the left, and a right-hand column with the comparison table and,
-        # under it, the button panel. Built now but not packed until View Results.
+        """Screen 3, laid out as in Figure 3: the summary line across the top, the
+        grid on the left, and a right-hand column with the comparison table and,
+        under it, the button panel. Built now but not packed until View Results."""
         controls = tk.Frame(self.root)
         self.resultsControls = controls
         self.summaryLabel = tk.Label(controls, text="", anchor="w")
@@ -330,7 +346,8 @@ class Visualiser:
         self.backToEditorButton.pack_configure(pady=5)
 
     def showResults(self, name, results, names):
-        # results maps algorithm names to Metrics; names gives the row order.
+        """Switch to screen 3. results maps algorithm names to Metrics; names
+        gives the row order."""
         self.summaryLabel.config(text=summaryText(name, results[name]))
         self.comparisonTable.delete(*self.comparisonTable.get_children())
         for rowName in names:
@@ -344,11 +361,12 @@ class Visualiser:
         self.resultsSide.pack(side="right", anchor="n", padx=(0, 5), before=self.canvas)
 
     def comparisonRows(self):
-        # The text in each row of the comparison table, top to bottom.
+        """The text in each row of the comparison table, top to bottom."""
         return [tuple(self.comparisonTable.item(row, "values"))
                 for row in self.comparisonTable.get_children()]
 
     def updateStatePanel(self):
+        """Fill the state table from the current step's queue snapshot."""
         self.stateTable.delete(*self.stateTable.get_children())
         if self.currentStep is None:
             self.moreLabel.config(text="")
@@ -359,19 +377,22 @@ class Visualiser:
         self.moreLabel.config(text=moreText(step))
 
     def stateRows(self):
-        # The text in each row of the table, top to bottom.
+        """The text in each row of the state table, top to bottom."""
         return [tuple(self.stateTable.item(row, "values")) for row in self.stateTable.get_children()]
 
     def getSpeed(self):
+        """The speed slider, in milliseconds per step."""
         return int(self.speedScale.get())
 
     def showPlaybackControls(self):
+        """Switch to screen 2."""
         self.editingControls.pack_forget()
         self.playbackControls.pack(fill="x", padx=5, pady=(5, 0), before=self.canvas)
         self.metricsPanel.pack(fill="x", padx=5, pady=5, before=self.canvas)
         self.statePanel.pack(side="right", fill="y", padx=(0, 5), before=self.canvas)
 
     def showEditingControls(self):
+        """Switch back to screen 1 from screen 2 or 3."""
         self.playbackControls.pack_forget()
         self.metricsPanel.pack_forget()
         self.statePanel.pack_forget()
@@ -380,14 +401,17 @@ class Visualiser:
         self.editingControls.pack(fill="x", padx=5, pady=5, before=self.canvas)
 
     def setAlgorithmChoices(self, names):
+        """Fill the dropdown, choosing the first if nothing valid is chosen."""
         self.algorithmMenu.config(values=list(names))
         if self.algorithmVar.get() not in names:
             self.algorithmVar.set(names[0])
 
     def getAlgorithmName(self):
+        """The name chosen in the dropdown."""
         return self.algorithmVar.get()
 
     def updateMetrics(self):
+        """The live metrics for the current step."""
         i = self.currentStep
         self.algorithmLabel.config(text=f"Algorithm: {self.algorithmName}")
         self.visitedLabel.config(text=f"Nodes visited: {i + 1}")
@@ -395,12 +419,16 @@ class Visualiser:
         self.stepLabel.config(text=self.stepText())
 
     def isLastStep(self):
+        """True on the run's last step (always False on screen 1)."""
         return self.currentStep == len(self.steps) - 1
 
     def setPlaying(self, playing):
+        """The Play button reads Pause while the replay is playing."""
         self.playButton.config(text="Pause" if playing else "Play")
 
     def updatePlayback(self):
+        """Update the panels and grey out the step buttons that can't be used.
+        View Results only appears on the last step."""
         lastStep = len(self.steps) - 1
         self.updateMetrics()
         self.updateStatePanel()
@@ -414,79 +442,90 @@ class Visualiser:
             self.viewResultsButton.pack_forget()
 
     def setGrid(self, grid):
+        """Show a new grid (after Resize), redrawing the canvas from scratch."""
         self.grid = grid
         self.canvas.delete("all")
         self.rectangles = {}
         self.labels = {}
         self.steps = []
-        self.path = []
+        self.finalPath = []
         self.currentStep = None
         self.state = None
         self.updateStatePanel()
         self.drawGrid()
 
-    def loadRun(self, steps, path, algorithmName=""):
+    def loadRun(self, steps, finalPath, algorithmName=""):
+        """Get ready to replay a run, showing its first step."""
         if not steps:
             raise ValueError("A run needs at least one step")
         self.steps = steps
-        self.path = path
+        self.finalPath = finalPath
         self.algorithmName = algorithmName
         self.showStep(0)
 
     def showStep(self, i):
-        self.state = displayStateAt(self.grid, self.steps, i, self.path)
+        """Jump to step i, redrawing every cell."""
+        self.state = displayStateAt(self.grid, self.steps, i, self.finalPath)
         self.currentStep = i
         self.redrawAll()
         self.updatePlayback()
 
     def stepForward(self):
+        """Move on one step, redrawing only the cells it changes. False if
+        already on the last step."""
         if self.currentStep is None or self.currentStep == len(self.steps) - 1:
             return False
         self.currentStep += 1
         step = self.steps[self.currentStep]
         applyStep(self.state, step)
         changed = step.newFrontier + [step.currentNode]
-        if self.currentStep == len(self.steps) - 1 and self.path:
-            for node in self.path:
+        if self.currentStep == len(self.steps) - 1 and self.finalPath:
+            for node in self.finalPath:
                 self.state[node] = PATH
-            changed += self.path
+            changed += self.finalPath
         for node in changed:
             self.updateCell(node)
         self.updatePlayback()
         return True
 
     def stepBack(self):
+        """Go back one step. The state is worked out again from the start, as a
+        step can't be undone. False if already on the first step."""
         if self.currentStep is None or self.currentStep == 0:
             return False
         self.showStep(self.currentStep - 1)
         return True
 
     def clearRun(self):
+        """Forget the run, so the grid shows only its cells again."""
         self.steps = []
-        self.path = []
+        self.finalPath = []
         self.currentStep = None
         self.state = None
         self.updateStatePanel()
         self.redrawAll()
 
     def stepText(self):
+        """For example "Step 3 of 40"."""
         return f"Step {self.currentStep + 1} of {len(self.steps)}"
 
     def redrawAll(self):
+        """Recolour every cell."""
         for column in self.grid.nodes:
             for node in column:
                 self.updateCell(node)
 
     def askSaveFilename(self):
-        # Returns the chosen file name, or an empty string if the user cancels.
+        """Ask where to save the CSV. Returns the chosen file name, or an empty
+        string if the user cancels."""
         return filedialog.asksaveasfilename(
             parent=self.root, title="Export metrics", defaultextension=".csv",
             filetypes=[("CSV files", "*.csv"), ("All files", "*.*")],
         )
 
     def wrapStatus(self, event=None):
-        # Called whenever the status bar changes size: wrap the text at its
-        # width, less the label's border and padding on each side.
+        """Called whenever the status bar changes size: wrap the text at its
+        width, less the label's border and padding on each side."""
         label = self.statusLabel
         edges = 2 * sum(int(label.cget(option)) for option in ("borderwidth", "highlightthickness", "padx"))
         width = max(label.winfo_width() - edges, 1)
@@ -494,9 +533,15 @@ class Visualiser:
             label.config(wraplength=width)
 
     def setStatus(self, text):
+        """Show text in the status bar under the grid."""
         self.statusLabel.config(text=text)
 
+    def setRunEnabled(self, enabled):
+        """Grey out Run (disabled) until the controller says it can be pressed."""
+        self.runButton.config(state="normal" if enabled else "disabled")
+
     def drawGrid(self):
+        """Draw one rectangle per cell, sized so the grid fills the canvas."""
         self.cellWidth = CANVAS_SIZE / self.grid.width
         self.cellHeight = CANVAS_SIZE / self.grid.height
         for x in range(self.grid.width):
@@ -511,6 +556,7 @@ class Visualiser:
                 self.updateCell(self.grid.nodes[x][y])
 
     def updateCell(self, node):
+        """Recolour one cell, and add or remove its weight label."""
         position = (node.x, node.y)
         self.canvas.itemconfig(self.rectangles[position], fill=self.getColour(node))
 
@@ -527,6 +573,7 @@ class Visualiser:
             self.canvas.delete(self.labels.pop(position))
 
     def getColour(self, node):
+        """Start and end come first, then walls, then the replay state, then the cell type."""
         if node is self.grid.startNode:
             return COLOURS["start"]
         if node is self.grid.endNode:

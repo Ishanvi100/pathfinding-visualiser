@@ -1,3 +1,4 @@
+"""Starts the program: a 20 x 20 grid on the editing screen."""
 import tkinter as tk
 
 from controller import Controller
@@ -6,6 +7,7 @@ from visualiser import Visualiser
 
 
 def main():
+    """Build the model, view and controller, then wait for the user."""
     root = tk.Tk()
     root.title("Pathfinding Visualiser")
 

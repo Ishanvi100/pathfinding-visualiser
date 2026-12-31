@@ -1601,9 +1601,9 @@ All screenshots are in `screenshots/iteration 4/`.
 ## Iteration 5: metrics (in progress)
 
 **Started:** Sunday 27 December 2026
-**Aim:** Work out metrics after each run, store them, and show them on a results screen (screen 3) to compare the algorithms. Then export the comparison to a CSV file, lay screen 3 out as in Figure 3, add the Random Maze button from Section 2.1, and let the user draw walls and weights by clicking and dragging.
+**Aim:** Work out metrics after each run, store them, and show them on a results screen (screen 3) to compare the algorithms. Then export the comparison to a CSV file, lay screen 3 out as in Figure 3, add the Random Maze button from Section 2.1, and let the user draw walls and weights by clicking and dragging. Finally, polish the program: grey out Run until it can be used, check every status message, and tidy the code.
 
-**What iteration 5 is about, in short.** By the end of iteration 4 the program could run BFS, Dijkstra's and A* and replay them step by step. Nothing stayed afterwards, though: the live metrics disappeared when the user pressed Stop, so there was no way to put the three algorithms side by side. Iteration 5 adds that in four parts, each building on the one before, and then two more: the random maze from Section 2.1, and click-and-drag:
+**What iteration 5 is about, in short.** By the end of iteration 4 the program could run BFS, Dijkstra's and A* and replay them step by step. Nothing stayed afterwards, though: the live metrics disappeared when the user pressed Stop, so there was no way to put the three algorithms side by side. Iteration 5 adds that in four parts, each building on the one before, and then three more: the random maze from Section 2.1, click-and-drag, and polishing:
 
 | Part | What it adds | Main file |
 |---|---|---|
@@ -1613,6 +1613,7 @@ All screenshots are in `screenshots/iteration 4/`.
 | 4 | An Export Metrics button on screen 3 that saves the comparison table as a CSV file, written by `Metrics.exportCSV()`. Screen 3 is laid out as in Figure 3, with a button panel under the table, and a Try Another Grid button is added. The status bar now wraps long messages | `metrics.py`, `visualiser.py`, `controller.py` |
 | 5 | A Random Maze button on screen 1 that builds a maze by recursive backtracking, using a stack. Every maze it makes can be solved | `maze.py`, `visualiser.py`, `controller.py` |
 | 6 | Click-and-drag on screen 1: holding the mouse button down and moving paints walls or weights (or removes them) along the way, instead of one click per cell | `controller.py` |
+| 7 | Polish: Run is greyed out until the start and end are both placed, the status bar says the right thing at every stage, and the code has docstrings and the data dictionary's names | every program file |
 
 **What now happens when the user runs an algorithm:**
 1. **Run** is pressed. The controller calls `Metrics.measure`, which runs the algorithm, times it, and returns the steps, the path and a `Metrics` object (part 1).
@@ -1625,6 +1626,7 @@ All screenshots are in `screenshots/iteration 4/`.
 8. **Try Another Grid** on screen 3 returns to screen 1 with a blank grid of the same size and `comparisonResults` emptied, to start a new comparison (part 4).
 9. **Random Maze** on screen 1 replaces the grid with a new maze, with the start and end already placed, so Run can be pressed straight away (part 5).
 10. **Clicking and dragging** on screen 1 paints walls or weights along the mouse's path, or removes them, depending on what the first click did (part 6).
+11. **Run** stays greyed out until both the start and the end are placed, and the status bar always says what to do next (part 7).
 
 How the three screens now connect:
 
@@ -1649,8 +1651,12 @@ How the three screens now connect:
 | 4 | Export Metrics (SC9): a button on screen 3, at the top of the button panel, that saves the comparison table to a CSV file chosen in a save dialog. `Metrics.exportCSV()` writes the header row from Section 10, then one row per algorithm run on the current grid. Cancelling does nothing; a file that can't be written, for example because it is open in Excel, shows a message instead of crashing | `metrics.py`, `visualiser.py`, `controller.py`, `tests/test_export.py`, `screenshots/iteration 5/` | 60bd38b |
 | 4 | Screen 3 laid out as in Figure 3: the summary line across the top, the grid on the left, and on the right the comparison table with a button panel under it (Export Metrics, Try Another Grid, Back to Editor). Try Another Grid is new: it clears the grid and the stored results and returns to the editor. T17 tested | `visualiser.py`, `controller.py`, `tests/test_results_screen.py`, `tests/test_export.py`, `screenshots/iteration 5/` | 60bd38b |
 | 4 | The status bar wraps a long message onto more lines, instead of making the window wider | `visualiser.py`, `tests/test_status_wrap.py`, `screenshots/iteration 5/` | 60bd38b |
-| 5 | Random Maze (Section 2.1): a `MazeGenerator` class that builds a maze by recursive backtracking with a stack, and a Random Maze button next to Clear Grid. Every maze can be solved; on an even grid size the last row and column stay walls; the start and end are placed in opposite corners. T20 run | `maze.py`, `visualiser.py`, `controller.py`, `tests/test_maze.py`, `tests/terminal_t20.py`, `screenshots/iteration 5/` | not yet committed |
-| 6 | Click-and-drag: `<B1-Motion>` bound on the canvas. The drag only acts when the mouse moves into a new cell, and paints rather than toggles, following the first click (walls made → makes walls; a wall removed → removes walls; the same for weights). Ignored in Set Start and Set End modes, and follows decision table 9.1. Cells the mouse jumps over are filled in along a straight line | `controller.py`, `tests/test_drag.py`, `screenshots/iteration 5/` | not yet committed |
+| 5 | Random Maze (Section 2.1): a `MazeGenerator` class that builds a maze by recursive backtracking with a stack, and a Random Maze button next to Clear Grid. Every maze can be solved; on an even grid size the last row and column stay walls; the start and end are placed in opposite corners. T20 run | `maze.py`, `visualiser.py`, `controller.py`, `tests/test_maze.py`, `tests/terminal_t20.py`, `screenshots/iteration 5/` | debd405 |
+| 6 | Click-and-drag: `<B1-Motion>` bound on the canvas. The drag only acts when the mouse moves into a new cell, and paints rather than toggles, following the first click (walls made → makes walls; a wall removed → removes walls; the same for weights). Ignored in Set Start and Set End modes, and follows decision table 9.1. Cells the mouse jumps over are filled in along a straight line | `controller.py`, `tests/test_drag.py`, `screenshots/iteration 5/` | 20e316f |
+| 7 | Run greyed out until the start and end are both placed. **Not in the design** (see 5.2) | `controller.py`, `visualiser.py`, `tests/test_polish.py`, `tests/test_screen2.py` | not yet committed |
+| 7 | The status bar checked at every stage: each screen 1 prompt says what is still missing, "Ready" once both are placed, "Press Play" after Run, the finished messages point to View Results, and screen 3 has its own prompt | `controller.py`, `tests/test_polish.py`, `screenshots/iteration 5/` | not yet committed |
+| 7 | Code tidied: a docstring for every file, class and function, no debug prints (both checked by tests), and `cost`, `counter` and `path` renamed to the data dictionary's `costArray`, `insertionCounter` and `finalPath` | every program file, the tests that used the old names | not yet committed |
+| 7 | A fix to part 6, found with the real mouse: letting go of the button paints up to where it was let go | `controller.py`, `tests/test_drag.py`, `screenshots/iteration 5/` | not yet committed |
 
 ### 5.2 How the main parts work
 
@@ -2090,6 +2096,96 @@ ENDFUNCTION
 - **Lines 44–47:** adds each cell, and stops at the last one.
 - **Lines 48–54:** `doubled` is twice the error. If it is at least `dy`, step along x; if it is at most `dx`, step along y; if both, the step is diagonal.
 
+- **Polish (part 7).** Three jobs: grey out Run until it can be used, check that the status bar makes sense at every stage, and tidy the code (comments and docstrings, no debug prints, names that match the data dictionary).
+
+  **1. Run is greyed out until the start and end are both placed.** This is **not in the design**. It was added in iteration 5 because pressing Run without a start or end used to be allowed, and only then did the status bar say "Place the start and end before running". Greying the button out stops that mistake before it happens, and shows the user straight away that something is still needed, which helps SC1.
+  - `Controller.updateRunButton()` checks whether the grid has both a start and an end, and tells the view. `Visualiser.setRunEnabled()` sets the button's state to `"normal"` or `"disabled"`. A disabled Tkinter button is drawn greyed out and does nothing when clicked.
+  - **When it is checked.** Only a few things can add or remove the start or end: a click in Set Start or Set End mode, Clear Grid, Resize (a new grid has neither), Random Maze (places both) and Try Another Grid (clears the grid). Every one of these except Random Maze already ended by calling `showPrompt()`, so `showPrompt()` now calls `updateRunButton()` as well, and `randomMaze()` calls it itself. The controller also calls `showPrompt()` when the program starts, so Run starts greyed out.
+  - Walls, weights and drags never touch the start or end, so they leave Run as it was. Stop and Back to Editor don't change the grid, so Run is still enabled when the editor comes back.
+  - **The safety net is kept.** `runAlgorithm()` still catches the `ValueError` the algorithms raise without a start or end, and shows the message. The button can't be pressed then, but if `runAlgorithm()` were ever called another way, the program still wouldn't crash.
+
+  **2. The status bar at every stage.** Every message was listed, and checked against what the user can actually do at that moment. Three were wrong for the moment they were shown (problem 25), and four could say more about what to do next:
+
+  | Stage | Before | After | Why it changed |
+  |---|---|---|---|
+  | Program opens, nothing placed | Place start & end, then press Run | Use Set Start and Set End to place the start and end, then press Run | Names the two buttons to use |
+  | Only the start placed | Place start & end, then press Run | Now use Set End to place the end, then press Run | Says only what is still missing |
+  | Only the end placed | Place start & end, then press Run | Now use Set Start to place the start, then press Run | The same |
+  | Both placed (also after Stop and Back to Editor) | Place start & end, then press Run | Ready: choose an algorithm and press Run | **Wrong before:** it asked for a start and end that were already there |
+  | Random Maze | Random maze ready: choose an algorithm and press Run | (no change) | Already right |
+  | Just after Run | Paused | Press Play to watch the search, or step through it | **Wrong before:** nothing had been played, so nothing was paused |
+  | Playing, paused, stepping | Running… / Paused | (no change) | Already right |
+  | Last step | Finished, or Finished – no path found | Finished – path found. Press View Results to compare (or no path found) | Points to the button that has just appeared |
+  | Screen 3 | Finished (left over from screen 2) | Export Metrics saves this table. Back to Editor keeps the grid to try another algorithm | **Wrong before:** a message from the screen before. Now it says what screen 3's buttons do |
+  | Clicks blocked by rule 1 | Stop the visualisation to edit the grid / Press Back to Editor to edit the grid | (no change) | Already right, and each names the button on its own screen |
+  | Resize errors, export messages | e.g. Width must be between 5 and 100; Results saved to results.csv | (no change) | Already right |
+
+  - The four screen 1 prompts all come from `showPrompt()`, which looks at whether the start and end are placed. That is why one method can also set the Run button: the prompt and the button depend on exactly the same thing, so they can't disagree.
+  - "Press Play to watch the search" is only shown straight after Run. Pausing later still says "Paused", even on step 1.
+  - A run with only one step (a walled-in start) is already on its last step, so straight after Run it says "Finished – no path found", as before.
+
+  **3. Tidying the code.**
+  - **Debug prints:** none were left in the program files. A test now checks this, so one can't be left in by mistake later.
+  - **Docstrings:** every file now starts with a docstring saying what it is for, and every class, method and function has one, saying what it does (the class docstring covers `__init__`). Where a method used to start with a comment saying what it did, that comment became its docstring. Comments that explain *why* a line is there were kept as comments. A test checks that nothing is missing a docstring.
+  - **Names that match the data dictionary.** Each variable in the data dictionary was looked up in the code. Three had different names:
+
+  | Data dictionary | Was called | Where | Now |
+  |---|---|---|---|
+  | `costArray` | `cost` | `Dijkstra` (and so `AStar`) | `costArray` |
+  | `insertionCounter` | `counter` | `PriorityQueue` | `insertionCounter`, and each heap entry is now unpacked as `(priority, insertionOrder, node)`, the words the data dictionary uses |
+  | `finalPath` | `path` | `Visualiser`, `Controller.runAlgorithm`, `Metrics.measure` and `Metrics.fromRun` | `finalPath`. The algorithms already used `finalPath` |
+
+  The others (`queue`, `priorityQueue`, `heuristicMap`, `parent`, `expanded`, `steps`, `comparisonResults`, `stack`, `visited`) already matched. `costArray` and `expanded` are now also set up empty in `Dijkstra.__init__`, so they exist before the first run, like `heuristicMap`. The tests were changed to the new names; nothing else about them changed.
+
+  **4. A drag fix found while checking (part 6).** Running the real-mouse drag check again (it couldn't run before, problem 24) showed that fast drags still lost the last few cells: on 100 × 100, cells 91 to 94 of a drag to 94 were often left empty. A log of the mouse events showed why. The last motion event was at, say, cell 91, and the next event was the release, at cell 94. Windows had reported letting go of the button without a motion event for the last stretch, and `endDrag` ignored where the release happened. Now `endDrag` paints the line up to the release position first, using the same `handleGridDrag` as a motion event, so all its rules still apply (screen 1 only, only a drag that a click started, paint don't toggle, skip the start and end). A release in the cell that was last painted changes nothing, so a click without moving still changes just one cell.
+
+**The part 7 code.**
+
+*1. The messages:* at the top of `controller.py`, grouped by screen.
+
+<img src="screenshots/iteration%205/code_status_prompts.png" width="700">
+
+- **Lines 24–28:** the four screen 1 prompts and the Random Maze message.
+- **Lines 34–39:** screen 2, with its rule 1 message last. `READY_TO_PLAY` is new, and the two finished messages now point to View Results.
+- **Lines 41–44:** screen 3, with its rule 1 message and the export error. `RESULTS_PROMPT` is new.
+
+*2. The prompt and the Run button:* `showPrompt` and `updateRunButton`.
+
+<img src="screenshots/iteration%205/code_show_prompt_and_update_run_button.png" width="650">
+
+- **Lines 427–436:** picks the prompt from whether the start and end are placed.
+- **Line 437:** sets the Run button at the same time, so the prompt and the button always agree.
+- **Lines 443–444:** Run is enabled only if there is a start *and* an end.
+
+<img src="screenshots/iteration%205/code_set_run_enabled.png" width="600">
+
+- **Line 541** (`visualiser.py`): `"disabled"` greys the button out and makes it ignore clicks.
+
+*3. The status on screens 2 and 3:* the end of `runAlgorithm`, and `updateStatus`.
+
+<img src="screenshots/iteration%205/code_run_algorithm_ready_to_play.png" width="650">
+
+- **Lines 180–184:** the safety net, kept although Run is greyed out.
+- **Lines 191–194:** straight after Run, the replay is on step 1 and nothing has played, so it says to press Play, unless the run has only one step and is already finished.
+
+<img src="screenshots/iteration%205/code_update_status_screen_3.png" width="650">
+
+- **Lines 242–243:** on screen 3, the screen 3 prompt instead of a message left over from screen 2.
+
+*4. The release finishes the drag:* `endDrag`.
+
+<img src="screenshots/iteration%205/code_end_drag_paints_to_release.png" width="600">
+
+- **Lines 373–376:** the release event has the mouse position, so the line is painted up to it before the drag ends. `event` is `None` only when `endDrag` is called from code instead of by Tkinter.
+
+*5. A name from the data dictionary:* `PriorityQueue`.
+
+<img src="screenshots/iteration%205/code_priority_queue_insertion_counter.png" width="600">
+
+- **Line 27:** `insertionCounter`, as in the data dictionary, starts at 0.
+- **Lines 31–32:** each push stores the counter as the entry's `insertionOrder`, then adds 1.
+- **Line 36:** the entry is unpacked with the same three names the data dictionary gives.
+
 ### 5.3 Problems found and fixed
 
 | # | Where | What happened | Why | Change | Result |
@@ -2117,7 +2213,16 @@ ENDFUNCTION
 | 21 | Part 6: checking against broken versions | Adding three new broken versions to the checking script failed, and the script ran with its old list instead | The new versions were written into the script from a one-line command, and the code inside them had been escaped wrongly | The change was made with a separate script file instead | All 14 broken versions ran |
 | 22 | Part 6: the drag (program) | In the first check with the real mouse, fast drags on a 100 × 100 grid left gaps: as few as 6 of 90 cells were painted | When the mouse moves quickly, Windows only reports where it is now, so the mouse jumps over cells, which are only 6 pixels wide on 100 × 100 | The drag paints every cell on the straight line from the last cell to the new one, with Bresenham's line algorithm (see 5.2) | The automated tests of jumps over many cells pass; the real-mouse check needs running again (problem 24) |
 | 23 | Evidence: code screenshot of the bindings | The line numbers in the picture were one too low | The lines asked for started on a blank line. The program that draws the picture drops a blank first line, but still numbered from it | Taken again starting on line 67. The other code screenshots all start on a line of code, so they were right | The numbers match the file |
-| 24 | Part 6: second check with the real mouse | 7 of the 10 checks failed, and then taking the screenshot failed with "screen grab failed" | The Windows screen had locked overnight. While it is locked, the real mouse can't reach the window and nothing on screen can be captured, so the check couldn't work. It was nothing to do with the program | Not run again yet (5.6). Two broken versions also timed out at about the same time; run again on their own, both were caught | – |
+| 24 | Part 6: second check with the real mouse | 7 of the 10 checks failed, and then taking the screenshot failed with "screen grab failed" | The Windows screen had locked overnight. While it is locked, the real mouse can't reach the window and nothing on screen can be captured, so the check couldn't work. It was nothing to do with the program | Run again in part 7 with the screen unlocked (problem 30). Two broken versions also timed out at about the same time; run again on their own, both were caught | 21 of 21 checks passed, three times |
+| 25 | Part 7: the status bar (from iterations 1 and 2) | Three messages were wrong for the moment they were shown: "Place start & end, then press Run" even when both were already placed (after Stop, after Back to Editor, and after any wall click); "Paused" straight after Run, when nothing had played; and "Finished" still showing on screen 3 | `showPrompt` always showed the same text, written when the grid was always empty at that point. `updateStatus` was written for screen 2, and screen 3 reused it | The prompt is chosen from whether the start and end are placed; Run shows "Press Play…"; screen 3 has its own prompt (5.2) | Every stage's message is checked by a test |
+| 26 | Part 7: names | `cost`, `counter` and the visualiser's `path` didn't match the data dictionary's `costArray`, `insertionCounter` and `finalPath` | The names were chosen while the code was being written, and weren't checked against the data dictionary afterwards | Renamed in the program and the tests (5.2) | The names match, and tests check them |
+| 27 | Part 7: tests | After Run was greyed out, 46 tests failed | They set the start and end straight on the grid (`grid.setStart`) instead of clicking, so the controller never knew and Run stayed greyed out; pressing a greyed-out button does nothing. The program was right: the real program only places them by clicks | The test helpers now place them by clicking through the controller, or tell the controller (`updateRunButton`) after setting the grid. One legend test had been passing without reaching screen 2 at all, so it now checks that it is on screen 2. To be sure no other test was passing by accident, the whole suite was run once with a greyed-out Run made to raise an error when pressed: only the three tests that press it on purpose failed | All pass |
+| 28 | Part 7: the first version of the "Press Play" prompt | A test failed: pressing Pause straight after Play said "Press Play to watch the search" instead of "Paused" | The first version chose that prompt whenever the replay was on step 1 and not playing, and the pause came before the first step | It is now only shown straight after Run | "Paused" after every pause |
+| 29 | Part 7: renaming | Most screen 2 and screen 3 tests failed with `'Visualiser' object has no attribute 'path'` | The renaming script missed one use of `self.path`, in `showStep` | Changed by hand | All pass |
+| 30 | Part 6: the drag (program), found in part 7 | With the real mouse, fast drags on 100 × 100 still left the last few cells of a drag empty: as few as 82 of 90 painted, and a different number each run | A log of the mouse events showed no gaps in the middle. Windows had reported letting go of the button without a motion event for the last stretch, and `endDrag` ignored where the button was let go | `endDrag` now paints the line up to the release position, through the same checks as a motion event (5.2) | 90 of 90 at every speed, in three runs |
+| 31 | Part 6: the real-mouse check script | The fast diagonal check failed although the line had no gaps | It compared the cells with one straight line from end to end. The drag is drawn in pieces between the positions Windows reports, and each piece can sit a row off that one line | The check now asks for a connected line with no gaps, with every cell within one row of the straight line | Passes |
+| 32 | Part 7: the earlier real-window check scripts | Run again after part 7, most of them crashed or failed straight away | Like the tests in problem 27, they set the start and end straight on the grid, so Run stayed greyed out. Some used the old name `v.path`, and the maze check compared the status with the old text "Finished" | Each script now tells the controller after setting the start or end on the grid, uses the new names, and compares with the message constants | All pass |
+| 33 | Part 7: real-window checks | Some checks then failed with missed clicks: the state panel 6 of 8, the A* GUI 14 of 16, and screen 3 10 of 21, then 9 of 21 | My mistake: an earlier batch of checks was still running when the next batch was started, and later a screen 3 check was started while the second batch was still running. Two scripts were moving the same mouse | Each was run again on its own, after checking that nothing else was using the mouse | All pass |
 
 **Problem 11, the code change.**
 
@@ -2146,7 +2251,7 @@ Metrics.exportCSV(filename, self.comparisonResults, list(ALGORITHMS))
 self.exportButton = tk.Button(controls, text="Export Metrics")
 ```
 
-**Problems 1, 3, 7, 8, 12, 14, 16, 18 and 21 were in the write-up, the comments, the evidence and the checking scripts**, not in the program. Problem 4 was an iteration 1 test that no longer matched a deliberate change, and problem 13 was a test helper that no longer worked after a deliberate change. Problems 5, 6, 9, 10 and 17 were mistakes in the new test and check scripts: in each, the program was right and the test or check was wrong. Problem 11 was the program not using the design's names, found before it was committed. Problems 15 and 22 were the problems in the program itself. The status bar had always been able to widen the window, but no message was long enough to show it until part 4; and fast drags left gaps, which was only found with the real mouse. Problems 19 and 20 were mistakes in new tests, problem 23 in the evidence, and problem 24 was the computer, not the program.
+**Problems 1, 3, 7, 8, 12, 14, 16, 18 and 21 were in the write-up, the comments, the evidence and the checking scripts**, not in the program. Problem 4 was an iteration 1 test that no longer matched a deliberate change, and problem 13 was a test helper that no longer worked after a deliberate change. Problems 5, 6, 9, 10 and 17 were mistakes in the new test and check scripts: in each, the program was right and the test or check was wrong. Problem 11 was the program not using the design's names, found before it was committed. Problems 15 and 22 were the problems in the program itself. The status bar had always been able to widen the window, but no message was long enough to show it until part 4; and fast drags left gaps, which was only found with the real mouse. Problems 19 and 20 were mistakes in new tests, problem 23 in the evidence, and problem 24 was the computer, not the program. In part 7, problems 25, 26 and 30 were in the program: messages that were wrong for the moment they were shown, names that didn't match the design, and a drag losing its last cells, which only the real mouse showed. Problem 27 was tests that no longer matched a deliberate change, problems 28 and 29 were mistakes in making the part 7 changes, caught by the tests before anything was committed, and problems 31 to 33 were in the checking scripts and in how they were run.
 
 ### 5.4 Testing
 
@@ -2182,7 +2287,12 @@ self.exportButton = tk.Button(controls, text="Export Metrics")
 | 6 | Weights | Weight mode, the same two drags | Weights painted, then removed; walls left alone when removing | As expected | Pass |
 | 6 | Set Start and Set End | Press and drag | Only the pressed cell becomes the start (or end) | As expected | Pass |
 | 6 | Decision table 9.1 | Drags on screens 2 and 3, off the grid, and over the start and end | Nothing painted on screens 2 and 3; outside the grid skipped; start and end skipped and the drag carries on | As expected | Pass |
-| 6 | Fast drag | One mouse event jumping several cells | Every cell on the line between painted | As expected in the automated tests; the real mouse check to be run again | Pass (automated) |
+| 6 | Fast drag | One mouse event jumping several cells, and real fast drags on 100 × 100 | Every cell on the line between painted | As expected; with the real mouse, after the part 7 fix, 90 of 90 cells at every speed | Pass |
+| 6 | Letting go (fixed in part 7) | Press, move to one cell, let go three cells further on | The cells up to where the button was let go are painted | As expected | Pass |
+| 7 | Run greyed out | The program opening; then only the start; only the end; both | Greyed out until both are placed, then enabled; a greyed-out Run does nothing | As expected | Pass |
+| 7 | Run after other actions | Clear Grid, Resize, a rejected resize, Random Maze, Stop, Back to Editor, Try Another Grid | Greyed out after Clear Grid, Resize and Try Another Grid; unchanged by a rejected resize; enabled after Random Maze; still enabled after Stop and Back to Editor | As expected | Pass |
+| 7 | The status bar at every stage | Each stage in the table in 5.2 | The "after" message for that stage | As expected | Pass |
+| 7 | Names and tidiness | The program files | `costArray`, `insertionCounter` and `finalPath` used; no `print` calls; a docstring for every file, class and function | As expected | Pass |
 | 4 | Cancel | Export Metrics, then Cancel in the save dialog | No file written; nothing else changes | As expected | Pass |
 | 4 | T18: export metrics to CSV | After T17 (BFS, Dijkstra's and A* run on the paper grid), Export Metrics, saved as `t18_real` with no extension typed | `t18_real.csv` created, with the header row, then BFS (10, 4, 11), Dijkstra's (11, 6, 5) and A* (7, 6, 5), each row matching the table on screen; no blank lines | As expected | Pass |
 | 4 | File open in another program | The same file locked the way Excel locks a file it has open, then Export Metrics to it again | "Could not save the file. Close it if it is open in another program, such as Excel, and try again."; no crash; still on screen 3; the file unchanged | As expected | Pass |
@@ -2196,7 +2306,7 @@ self.exportButton = tk.Button(controls, text="Export Metrics")
 
 <img src="screenshots/iteration%205/tests_results_screen_verbose.png" width="700">
 
-**Automated tests: 1,110, all passing** (`py -m pytest`), including 29 in `tests/test_metrics.py`, 23 in `tests/test_comparison.py`, 33 in `tests/test_results_screen.py`, 20 in `tests/test_export.py`, 10 in `tests/test_status_wrap.py`, 82 in `tests/test_maze.py` and 44 in `tests/test_drag.py`. The screenshots above were taken after part 3, when there were 946; the part 4 tests are shown in their own screenshots below.
+**Automated tests: 1,182, all passing** (`py -m pytest`), including 29 in `tests/test_metrics.py`, 23 in `tests/test_comparison.py`, 33 in `tests/test_results_screen.py`, 20 in `tests/test_export.py`, 10 in `tests/test_status_wrap.py`, 82 in `tests/test_maze.py`, 52 in `tests/test_drag.py` and 61 in `tests/test_polish.py`. The screenshots above were taken after part 3, when there were 946; the part 4 tests are shown in their own screenshots below.
 
 **Metrics (17 tests, part 1).**
 
@@ -2553,7 +2663,64 @@ Before the line was added, the first 11 broken versions were also run. Three wer
 - a wall drag along the bottom row skipped the start and end and carried on;
 - on screen 2 a drag changed nothing and showed the rule 1 message.
 
-The one that failed was a drag on a 100 × 100 grid, which left gaps (problem 22, measured in 5.2). The line was added, and the script was changed so that the fast drags (2, 6, 12 and 24 pixels per event, and a fast diagonal) must paint every cell. That second run couldn't work because the screen was locked (problem 24), so it still needs to be run (5.6).
+The one that failed was a drag on a 100 × 100 grid, which left gaps (problem 22, measured in 5.2). The line was added, and the script was changed so that the fast drags (2, 6, 12 and 24 pixels per event, and a fast diagonal) must paint every cell. That second run couldn't work because the screen was locked (problem 24). It was run in part 7, below.
+
+**Polish (61 tests, part 7).** In `tests/test_polish.py`, with 3 more in `tests/test_screen2.py`. The tests place the start and end by clicking, as the user does.
+
+| Test | Checks |
+|---|---|
+| Run greyed out | When the program opens; with only the start; with only the end. Enabled once both are placed, in either order. A greyed-out Run does nothing; an enabled one runs |
+| Run after other actions | Moving the start keeps it enabled. Walls, weights, drags and clicks on the start or end don't change it. Clear Grid, Resize and Try Another Grid grey it out; a rejected resize leaves it as it was; Random Maze enables it; Stop and Back to Editor leave it enabled |
+| Prompts on screen 1 | Nothing placed, only the start, only the end, both placed; after Clear Grid, Resize, Random Maze, Back to Editor and Try Another Grid; the resize errors |
+| Prompts on screen 2 | "Press Play…" after Run; Running, Paused and stepping; Finished with and without a path, both pointing to View Results; a one-step run says Finished straight after Run |
+| Prompts on screen 3 | The screen 3 prompt, which names two buttons that exist; the rule 1 messages on screens 2 and 3 |
+| Prompts name real buttons | Set Start and Set End, named in the prompts, are the labels of the mode buttons |
+| The safety net | `runAlgorithm` called directly without a start or end still shows the message and stays on screen 1 (3 tests in `tests/test_screen2.py`) |
+| Data dictionary names | `PriorityQueue.insertionCounter` starts at 0 and goes up by one each push, and entries hold it as `insertionOrder`; Dijkstra's and A* keep g in `costArray` (and have no `cost`); every algorithm returns `finalPath` and keeps `steps` and `parent`; the visualiser has `finalPath` and no `path`; `expanded`, `heuristicMap` and `costArray` exist before the first run |
+| Tidy code | No `print` calls in any program file, and a docstring for every file, class and function (`__init__` is covered by its class) |
+
+**Letting go of the button (8 tests, part 7, in `tests/test_drag.py`).** Letting go further along paints up to that cell, with or without motion events first; letting go on the pressed cell or the last painted cell changes nothing more; letting go outside the grid paints up to the edge; nothing is painted after a turned-down click, on screen 2, or in Set Start mode.
+
+**Checking the tests against broken versions.** Every one was caught, all 18. The full suite was run against the first 15, and `tests/test_drag.py` against the last 3.
+
+| Broken version | Tests that failed |
+|---|---|
+| Run enabled with only the start or only the end (`or` instead of `and`) | 4 |
+| Run never greyed out | 12 |
+| Run greyed out the wrong way round | 69 |
+| `showPrompt` doesn't update Run | 12 |
+| Random Maze doesn't enable Run | 1 |
+| Run not greyed out when the program opens | 2 |
+| "Only the start" and "only the end" prompts swapped | 4 |
+| "Ready" never shown | 5 |
+| A one-step run says "Press Play" | 2 |
+| "Paused" after Run, as before | 3 |
+| "Finished" on screen 3, as before | 1 |
+| A click doesn't update the prompt | 56 |
+| Resize doesn't update the prompt | 2 |
+| `insertionCounter` never goes up | 504 |
+| The safety net in `runAlgorithm` removed | 5 |
+| Letting go doesn't paint (the old `endDrag`) | 3 |
+| Letting go paints only the cell let go on, not the line | 3 |
+| The drag ended before the line is painted | 3 |
+
+**With the real mouse again.** The drag script from part 6 was run with the screen unlocked. At first, fast drags on 100 × 100 still lost their last few cells (problem 30). After the fix, it passed all 21 checks three times in a row: every fast drag painted 90 of 90 cells at 2, 6, 12 and 24 pixels per event, nothing was painted on the rows either side, and the fast diagonal made a connected line with no gaps (problem 31). Its other checks are the ones listed above.
+
+**The earlier real-window checks, run again.** Part 7 changed the controller, so every earlier real-window check was run again, each on its own (problems 32 and 33):
+
+| Check | Result |
+|---|---|
+| Iteration 2 end to end (now also checks that Run is greyed out with no start or end, "Press Play…" after Run, and "Ready" after Stop) | 36 of 36 |
+| Algorithm dropdown | 10 of 10 |
+| Internal state panel | 8 of 8 |
+| Iteration 3 (T5, T6, T9, T13, T14) | 7 of 7 |
+| A* in the window | 16 of 16 |
+| Iteration 4 (T7, T8, T9) | 3 of 4: T8 fails as it always has, as explained in iteration 4 |
+| Screen 3 | 21 of 21 |
+| Export Metrics, with the real save dialog | 25 of 25 |
+| Random Maze | 33 of 33 |
+| Click-and-drag with the real mouse | 21 of 21, three times |
+| `py main.py` | Opens with no errors |
 
 ### 5.5 Evidence
 
@@ -2617,16 +2784,33 @@ This screenshot replaces an earlier one that only showed the paper grid. That on
 
 <img src="screenshots/iteration%205/drag_walls_weights_start_end_20x20.png" width="650">
 
-**The gaps that fast drags left (part 6, before the fix).** On 100 × 100, each row was one drag from x = 5 to x = 94, faster on each row down: 2, 6, 12 and 24 pixels per mouse event. Most cells were jumped over (problem 22). The same drags after the fix still need a screenshot (5.6).
+**The gaps that fast drags left (part 6, before the fix).** On 100 × 100, each row was one drag from x = 5 to x = 94, faster on each row down: 2, 6, 12 and 24 pixels per mouse event. Most cells were jumped over (problem 22). The same drags after the fixes are shown under part 7 below.
 
 <img src="screenshots/iteration%205/drag_gaps_before_line_fix_100x100.png" width="650">
+
+**The same fast drags after the fixes (parts 6 and 7).** The same four drags as above, 2, 6, 12 and 24 pixels per mouse event, now each paint every cell from x = 5 to x = 94, and the fast diagonal at the bottom has no gaps. Its steps show the line being drawn in pieces between the positions Windows reported (problem 31). Nothing is placed yet, so Run is greyed out and the status bar says what to do first.
+
+<img src="screenshots/iteration%205/drag_no_gaps_after_fix_100x100.png" width="650">
+
+**Only the start placed (part 7).** Run, at the top right, is greyed out, and the status bar asks only for what is missing: the end.
+
+<img src="screenshots/iteration%205/prompt_start_only_run_greyed_out.png" width="650">
+
+**Both placed (part 7).** The same grid after the end and a wall were placed. Run is enabled, and the status bar says it is ready.
+
+<img src="screenshots/iteration%205/prompt_ready_run_enabled.png" width="650">
+
+**Screen 3's prompt (part 7).** After BFS on that grid. The status bar says what screen 3's buttons do, instead of the "Finished" left over from screen 2. It wraps onto a second line, as in part 4.
+
+<img src="screenshots/iteration%205/prompt_screen3.png" width="650">
 
 ### 5.6 Still to do
 
 - **Update Figure 5** (the class diagram): add `exportCSV()` and `csvRows()` to the `Metrics` class.
 - **Update Figure 7** (the data flow diagram): add the "exported metrics (CSV)" flow from the Metrics Calculator to the User.
-- **Run the real-mouse drag check again** with the screen unlocked (problem 24), to check that fast drags on 100 × 100 now paint every cell, and take the "after" screenshot.
-- **Click-and-drag in the design:** add filling in the cells the mouse jumps over, with Bresenham's line algorithm, as it wasn't in the plan.
+- **Click-and-drag in the design:** add filling in the cells the mouse jumps over, with Bresenham's line algorithm, and painting up to where the button is let go (problem 30), as neither was in the plan.
+- **Run greyed out (part 7):** this isn't in the design. Add it to screen 1's description (Section 2.3): Run is greyed out until both the start and end are placed. It helps SC1.
+- **Status messages (part 7):** if the design lists the status bar's messages, change them to the "after" column of the table in 5.2.
 - **Random maze in the design** (the text is ready in 5.2):
   - add the pseudocode and the sentence on why recursive backtracking was chosen to Section 4.2;
   - add `MazeGenerator` to Figure 5's notes;

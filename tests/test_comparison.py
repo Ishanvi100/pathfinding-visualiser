@@ -89,7 +89,7 @@ def test_an_entry_is_stored_straight_after_run_on_screen_2(app):
     controller.runAlgorithm()
     stored = controller.comparisonResults["Dijkstra's"]
     assert stored.nodesVisited == len(visualiser.steps)
-    assert stored.pathLength == len(visualiser.path)
+    assert stored.pathLength == len(visualiser.finalPath)
     assert stored.timeElapsed >= 0
 
 

@@ -29,7 +29,7 @@ def makeEntryTester(grid, end, expanded=(), costs=None):
     astar = AStar()
     astar.end = grid.getNode(*end)
     astar.expanded = {grid.getNode(*p) for p in expanded}
-    astar.cost = {grid.getNode(*p): g for p, g in (costs or {}).items()}
+    astar.costArray = {grid.getNode(*p): g for p, g in (costs or {}).items()}
     return astar
 
 

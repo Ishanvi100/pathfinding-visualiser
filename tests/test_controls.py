@@ -5,7 +5,7 @@ import pytest
 from controller import (
     EDIT_BLOCKED_MESSAGE,
     SIZE_NOT_A_NUMBER_MESSAGE,
-    START_PROMPT,
+    PLACE_BOTH_PROMPT,
     Controller,
 )
 from grid import Grid
@@ -103,7 +103,7 @@ def test_clear_grid_empties_everything_on_screen_and_in_the_grid(app):
     for (x, y), rectangle in visualiser.rectangles.items():
         assert visualiser.canvas.itemcget(rectangle, "fill") == COLOURS["empty"]
     assert visualiser.labels == {}
-    assert status(visualiser) == START_PROMPT
+    assert status(visualiser) == PLACE_BOTH_PROMPT
 
 
 # Grid size
@@ -123,7 +123,7 @@ def test_resize_makes_a_new_grid_of_that_size(app):
     assert len(visualiser.canvas.find_all()) == 150
     assert visualiser.cellWidth == CANVAS_SIZE / 15
     assert visualiser.cellHeight == CANVAS_SIZE / 10
-    assert status(visualiser) == START_PROMPT
+    assert status(visualiser) == PLACE_BOTH_PROMPT
 
 
 def test_clicks_after_resize_use_the_new_grid(app):
@@ -186,7 +186,7 @@ def test_resize_rejects_values_that_are_not_whole_numbers(app, width, height):
 
 def test_status_label_starts_with_the_prompt(app):
     _, visualiser, _ = app
-    assert status(visualiser) == START_PROMPT
+    assert status(visualiser) == PLACE_BOTH_PROMPT
 
 
 def test_rule1_message_shows_in_the_status_label(app):
@@ -200,4 +200,4 @@ def test_a_successful_click_replaces_an_old_error_with_the_prompt(app):
     _, visualiser, controller = app
     resize(controller, 0, 20)
     click(controller, 3, 3)
-    assert status(visualiser) == START_PROMPT
+    assert status(visualiser) == PLACE_BOTH_PROMPT

@@ -85,7 +85,7 @@ def test_choosing_a_star_runs_a_star(app):
     expectedSteps, expectedPath = AStar().run(grid)
     assert positions(step.currentNode for step in visualiser.steps) == \
         positions(step.currentNode for step in expectedSteps)
-    assert positions(visualiser.path) == positions(expectedPath)
+    assert positions(visualiser.finalPath) == positions(expectedPath)
     assert visualiser.algorithmLabel.cget("text") == "Algorithm: A*"
 
 
@@ -94,11 +94,11 @@ def test_a_star_costs_the_same_as_dijkstras_but_expands_fewer_nodes(app):
     weightedGrid(grid, visualiser)
     choose(visualiser, "Dijkstra's")
     controller.runAlgorithm()
-    dijkstraSteps, dijkstraPath = len(visualiser.steps), list(visualiser.path)
+    dijkstraSteps, dijkstraPath = len(visualiser.steps), list(visualiser.finalPath)
     controller.stop()
     choose(visualiser, "A*")
     controller.runAlgorithm()
-    assert cost(visualiser.path) == cost(dijkstraPath) == 11
+    assert cost(visualiser.finalPath) == cost(dijkstraPath) == 11
     assert len(visualiser.steps) < dijkstraSteps
 
 

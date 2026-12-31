@@ -105,7 +105,7 @@ def test_run_with_bfs_selected_replays_bfs(app):
     expectedSteps, expectedPath = BFS().run(grid)
     controller.runAlgorithm()
     assert expandedOrder(visualiser.steps) == expandedOrder(expectedSteps)
-    assert visualiser.path == expectedPath
+    assert visualiser.finalPath == expectedPath
     assert visualiser.algorithmLabel.cget("text") == "Algorithm: BFS"
 
 
@@ -116,7 +116,7 @@ def test_run_with_dijkstras_selected_replays_dijkstras(app):
     choose(visualiser, "Dijkstra's")
     controller.runAlgorithm()
     assert expandedOrder(visualiser.steps) == expandedOrder(expectedSteps)
-    assert visualiser.path == expectedPath
+    assert visualiser.finalPath == expectedPath
     assert visualiser.algorithmLabel.cget("text") == "Algorithm: Dijkstra's"
     assert controller.currentScreen == VISUALISATION_SCREEN
 
@@ -125,11 +125,11 @@ def test_the_two_choices_give_different_paths_on_a_weighted_grid(app):
     grid, visualiser, controller = app
     weightedGrid(grid, visualiser)
     controller.runAlgorithm()
-    bfsPath = visualiser.path
+    bfsPath = visualiser.finalPath
     controller.stop()
     choose(visualiser, "Dijkstra's")
     controller.runAlgorithm()
-    dijkstraPath = visualiser.path
+    dijkstraPath = visualiser.finalPath
     assert (len(bfsPath) - 1, cost(bfsPath)) == (9, 13)
     assert (len(dijkstraPath) - 1, cost(dijkstraPath)) == (11, 11)
 
@@ -137,10 +137,11 @@ def test_the_two_choices_give_different_paths_on_a_weighted_grid(app):
 def test_run_button_click_uses_the_selection(app):
     grid, visualiser, controller = app
     weightedGrid(grid, visualiser)
+    controller.updateRunButton()  # set straight on the grid, so Run is enabled as a click would
     choose(visualiser, "Dijkstra's")
     visualiser.runButton.invoke()
     assert visualiser.algorithmName == "Dijkstra's"
-    assert visualiser.path == Dijkstra().run(grid)[1]
+    assert visualiser.finalPath == Dijkstra().run(grid)[1]
 
 
 def test_dropdown_is_hidden_on_screen_2_and_back_after_stop(app):
@@ -179,7 +180,7 @@ def test_switching_between_runs_uses_the_new_choice(app):
     choose(visualiser, "BFS")
     controller.runAlgorithm()
     assert visualiser.algorithmName == "BFS"
-    assert visualiser.path == BFS().run(grid)[1]
+    assert visualiser.finalPath == BFS().run(grid)[1]
 
 
 def test_dijkstras_without_a_start_shows_the_message_and_stays_on_screen_1(app):

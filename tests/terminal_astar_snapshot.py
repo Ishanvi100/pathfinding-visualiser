@@ -33,7 +33,7 @@ def main():
     real = AStar.recordQueueStep
 
     def recording(self, current, newFrontier, priorityQueue):
-        heaps.append((sorted(priorityQueue.heap), set(self.expanded), dict(self.cost)))
+        heaps.append((sorted(priorityQueue.heap), set(self.expanded), dict(self.costArray)))
         real(self, current, newFrontier, priorityQueue)
 
     AStar.recordQueueStep = recording

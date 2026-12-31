@@ -68,9 +68,9 @@ dijkstra = Dijkstra()
 steps, dijkstraPath = showRun("Dijkstra's", dijkstra, grid)
 print("\n  Step  Expanded  Pushed                      Queue afterwards (front -> back)")
 for step in steps:
-    pushed = ", ".join(f"{rc(n)}:{dijkstra.cost[n]}" for n in step.newFrontier) or "none"
+    pushed = ", ".join(f"{rc(n)}:{dijkstra.costArray[n]}" for n in step.newFrontier) or "none"
     queue = ", ".join(f"{rc(n)}:{g}" for n, g, h, f in step.queueSnapshot) or "empty"
-    print(f"  {step.stepNumber:>4}  {rc(step.currentNode)}:{dijkstra.cost[step.currentNode]:<3} {pushed:<27} {queue}")
+    print(f"  {step.stepNumber:>4}  {rc(step.currentNode)}:{dijkstra.costArray[step.currentNode]:<3} {pushed:<27} {queue}")
 weightedOnPath = [rc(n) for n in dijkstraPath if n.cellType == "weighted"]
 print(f"\n  Weighted cells on the path: {', '.join(weightedOnPath) or 'none'}")
 print("  T5 " + ("PASS" if not weightedOnPath else "FAIL"))

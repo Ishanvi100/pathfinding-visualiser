@@ -12,7 +12,7 @@ and on the right the comparison table with the button panel under it.
 import pytest
 
 from controller import (EDITING_SCREEN, RESULTS_EDIT_BLOCKED_MESSAGE, RESULTS_SCREEN,
-                        START_PROMPT, VISUALISATION_SCREEN, Controller)
+                        PLACE_BOTH_PROMPT, VISUALISATION_SCREEN, Controller)
 from grid import Grid
 from metrics import Metrics
 from visualiser import COLOURS, NO_VALUE, NOT_RUN_NOTE, Visualiser, comparisonRow, summaryText
@@ -360,7 +360,7 @@ def test_try_another_grid_returns_to_screen_1(app):
     assert not shown(visualiser.resultsControls)
     assert not shown(visualiser.comparisonPanel)
     assert not shown(visualiser.tryAnotherGridButton)
-    assert visualiser.statusLabel.cget("text") == START_PROMPT
+    assert visualiser.statusLabel.cget("text") == PLACE_BOTH_PROMPT
 
 
 def test_try_another_grid_clears_the_grid_but_keeps_its_size(app):

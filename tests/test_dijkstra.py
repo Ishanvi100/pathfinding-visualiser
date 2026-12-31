@@ -95,9 +95,9 @@ def test_starting_cost_is_infinity_and_start_is_zero():
     grid = makeGrid(6, 6, (0, 0), (5, 5), walls=[(3, 3)])
     algorithm = Dijkstra()
     algorithm.run(grid)
-    assert algorithm.cost[grid.startNode] == 0
-    assert algorithm.cost[grid.nodes[3][3]] == float("inf")  # wall, never reached
-    assert len(algorithm.cost) == 36
+    assert algorithm.costArray[grid.startNode] == 0
+    assert algorithm.costArray[grid.nodes[3][3]] == float("inf")  # wall, never reached
+    assert len(algorithm.costArray) == 36
 
 
 def test_parent_of_the_start_is_none():
@@ -240,7 +240,7 @@ def test_nodes_are_expanded_in_order_of_cost():
     grid = makeGrid(10, 10, (0, 0), (9, 9), weights=[(3, y) for y in range(8)])
     algorithm = Dijkstra()
     steps, path = algorithm.run(grid)
-    costs = [algorithm.cost[step.currentNode] for step in steps]
+    costs = [algorithm.costArray[step.currentNode] for step in steps]
     assert costs == sorted(costs)
 
 
@@ -403,7 +403,7 @@ def makeEntryTester(expanded=(), costs=None):
     # A Dijkstra object with its expanded set and costs filled in by hand.
     algorithm = Dijkstra()
     algorithm.expanded = set(expanded)
-    algorithm.cost = costs or {}
+    algorithm.costArray = costs or {}
     return algorithm
 
 
@@ -536,8 +536,8 @@ HAND_PATH = [(1, 0), (0, 0), (0, 1), (0, 2), (0, 3), (1, 3)]
 
 def traceOf(algorithm, steps):
     return [(step.stepNumber,
-             (rowCol([step.currentNode])[0], algorithm.cost[step.currentNode]),
-             [(rowCol([node])[0], algorithm.cost[node]) for node in step.newFrontier],
+             (rowCol([step.currentNode])[0], algorithm.costArray[step.currentNode]),
+             [(rowCol([node])[0], algorithm.costArray[node]) for node in step.newFrontier],
              [(rowCol([node])[0], g) for node, g, h, f in step.queueSnapshot])
             for step in steps]
 

@@ -2,7 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from controller import EDIT_BLOCKED_MESSAGE, EDITING_SCREEN, MODES, RESULTS_EDIT_BLOCKED_MESSAGE, Controller
+from controller import (EDIT_BLOCKED_MESSAGE, EDITING_SCREEN, MODES, PLACE_BOTH_PROMPT,
+                        RESULTS_EDIT_BLOCKED_MESSAGE, Controller)
 from grid import Grid
 from visualiser import CANVAS_SIZE, COLOURS, Visualiser
 
@@ -91,10 +92,11 @@ def test_rule1_applies_even_outside_the_grid(app, screen, message):
     assert controller.messages == [message]
 
 
-def test_editing_screen_shows_no_message(app):
+def test_editing_screen_shows_no_error_message(app):
     _, _, controller = app
     click(controller, 3, 6)
-    assert controller.messages == []
+    # Only the prompt for what is still needed, never an error.
+    assert controller.messages == [PLACE_BOTH_PROMPT]
 
 
 # Rule 2: outside the grid

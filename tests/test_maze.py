@@ -16,7 +16,7 @@ from collections import deque
 import pytest
 
 from algorithms import BFS, AStar, Dijkstra
-from controller import EDITING_SCREEN, MAZE_READY_MESSAGE, RESULTS_SCREEN, Controller
+from controller import EDITING_SCREEN, FINISHED, MAZE_READY_MESSAGE, RESULTS_SCREEN, Controller
 from grid import Grid
 from maze import MazeGenerator, lastRoom
 from visualiser import COLOURS, Visualiser
@@ -266,8 +266,8 @@ def test_t20_ten_clicks_bfs_finds_a_path_each_time(app):
         visualiser.mazeButton.invoke()
         layouts.add(tuple(node.cellType for column in grid.nodes for node in column))
         runToEnd(controller, "BFS")
-        assert visualiser.path, click
-        assert visualiser.statusLabel.cget("text") == "Finished"
+        assert visualiser.finalPath, click
+        assert visualiser.statusLabel.cget("text") == FINISHED
         visualiser.stopButton.invoke()
         assert controller.currentScreen == EDITING_SCREEN
     assert len(layouts) > 1
@@ -279,4 +279,4 @@ def test_run_straight_after_random_maze(app):
     visualiser.mazeButton.invoke()
     openResults(controller, "A*")
     assert controller.currentScreen == RESULTS_SCREEN
-    assert visualiser.path[0] is grid.startNode and visualiser.path[-1] is grid.endNode
+    assert visualiser.finalPath[0] is grid.startNode and visualiser.finalPath[-1] is grid.endNode

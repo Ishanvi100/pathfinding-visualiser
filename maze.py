@@ -22,6 +22,8 @@ def lastRoom(size):
 
 
 class MazeGenerator:
+    """Makes a random maze on a grid by recursive backtracking."""
+
     def __init__(self, rng=None):
         # A random.Random can be passed in so that tests get the same maze each time.
         self.rng = rng if rng is not None else random.Random()
@@ -29,6 +31,8 @@ class MazeGenerator:
         self.visited = set()   # Set of Node: rooms already joined to the maze
 
     def generate(self, grid):
+        """Replace everything on the grid with a new maze, with the start in the
+        top-left room and the end in the room in the far corner."""
         # 1. Every cell becomes a wall, and the start and end are removed.
         for column in grid.nodes:
             for node in column:
@@ -59,6 +63,8 @@ class MazeGenerator:
         grid.setEnd(lastRoom(grid.width), lastRoom(grid.height))
 
     def unvisitedRooms(self, grid, room):
+        """The rooms two cells up, right, down and left of this one that are
+        inside the grid and haven't been visited yet."""
         rooms = []
         for dx, dy in DIRECTIONS:
             x = room.x + dx

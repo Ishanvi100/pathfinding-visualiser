@@ -44,7 +44,9 @@ def test_legend_shows_on_the_editor_and_while_visualising(app):
     assert visualiser.legend.winfo_manager() == "pack"
     grid.setStart(0, 0)
     grid.setEnd(9, 9)
+    controller.updateRunButton()  # set straight on the grid, so Run is enabled as a click would
     visualiser.runButton.invoke()
+    assert visualiser.playbackControls.winfo_manager() == "pack"  # really on screen 2
     assert visualiser.legend.winfo_manager() == "pack"
     visualiser.stopButton.invoke()
     assert visualiser.legend.winfo_manager() == "pack"
@@ -56,6 +58,7 @@ def test_legend_matches_the_colours_actually_drawn_on_the_grid(app):
     grid.setEnd(4, 0)
     grid.setObstacle(9, 9)
     grid.setWeight(9, 0)
+    controller.updateRunButton()  # set straight on the grid, so Run is enabled as a click would
     visualiser.runButton.invoke()
     while visualiser.stepForward():
         pass

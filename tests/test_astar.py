@@ -51,7 +51,7 @@ def traceOf(astar, steps):
     trace = []
     for step in steps:
         node = step.currentNode
-        g = astar.cost[node]
+        g = astar.costArray[node]
         h = astar.heuristic(node, astar.end)
         trace.append((step.stepNumber,
                       ((node.x, node.y), g, h, g + h),
@@ -110,7 +110,7 @@ def test_paper_grid_step_4_rejected_update(monkeypatch):
     assert (1, 1) not in positions(steps[3].newFrontier)
     # (1, 1) was only ever pushed once, in step 1, with f = 5 + 2 = 7.
     assert [p for p in RecordingQueue.pushes if p[0] == (1, 1)] == [((1, 1), 7)]
-    assert astar.cost[grid.getNode(1, 1)] == 5
+    assert astar.costArray[grid.getNode(1, 1)] == 5
 
 
 
@@ -269,7 +269,7 @@ def test_at_the_end_node_f_equals_g(seed):
     node, g, h, f = steps[-2].queueSnapshot[0]
     assert node is end
     assert h == 0
-    assert f == g == astar.cost[end] == pathCost(path)
+    assert f == g == astar.costArray[end] == pathCost(path)
 
 
 def test_at_the_end_node_on_the_paper_grid():

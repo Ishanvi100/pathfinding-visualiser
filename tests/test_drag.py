@@ -395,6 +395,79 @@ def test_release_ends_the_drag(app):
     assert row(grid, 0) == ["wall"] + ["empty"] * 9
 
 
+def releaseAt(controller, x, y):
+    """Let go of the button over cell (x, y), as Tk does: the release has a position."""
+    controller.endDrag(centre(controller.visualiser, x, y))
+
+
+def test_release_paints_up_to_where_the_button_was_let_go(app):
+    # After a fast drag, Windows can send the release without a motion event for
+    # the last few cells (found in the real window: cells 91 to 94 of 94 missed).
+    grid, _, controller = app
+    press(controller, 1, 0)
+    moveTo(controller, 4, 0)
+    releaseAt(controller, 8, 0)
+    assert row(grid, 0) == ["empty"] + ["wall"] * 8 + ["empty"]
+    assert controller.dragAdding is None
+
+
+def test_release_with_no_motion_at_all_paints_the_line(app):
+    grid, _, controller = app
+    press(controller, 0, 5)
+    releaseAt(controller, 6, 5)
+    assert row(grid, 5) == ["wall"] * 7 + ["empty"] * 3
+
+
+def test_release_on_the_pressed_cell_does_not_toggle_it_back(app):
+    grid, _, controller = app
+    press(controller, 3, 3)
+    releaseAt(controller, 3, 3)
+    assert grid.getNode(3, 3).cellType == "wall"
+
+
+def test_release_on_the_last_painted_cell_changes_nothing_more(app):
+    grid, _, controller = app
+    press(controller, 0, 0)
+    moveByPixels(controller, 0, 0, 5, 0)
+    before = row(grid, 0)
+    releaseAt(controller, 5, 0)
+    assert row(grid, 0) == before == ["wall"] * 6 + ["empty"] * 4
+
+
+def test_release_outside_the_grid_paints_up_to_the_edge(app):
+    grid, visualiser, controller = app
+    press(controller, 6, 2)
+    controller.endDrag(SimpleNamespace(x=visualiser.cellWidth * 12.5, y=visualiser.cellHeight * 2.5))
+    assert row(grid, 2) == ["empty"] * 6 + ["wall"] * 4
+
+
+def test_release_after_a_rejected_click_paints_nothing(app):
+    grid, _, controller = app
+    grid.setStart(0, 0)
+    press(controller, 0, 0)          # rule 3: the start, so no drag
+    releaseAt(controller, 6, 0)
+    assert row(grid, 0) == ["empty"] * 10
+
+
+def test_release_on_screen_2_paints_nothing(app):
+    grid, _, controller = app
+    grid.setStart(0, 9)
+    grid.setEnd(9, 9)
+    press(controller, 1, 1)
+    runToEnd(controller, "BFS")
+    releaseAt(controller, 6, 1)
+    assert row(grid, 1) == ["empty", "wall"] + ["empty"] * 8
+
+
+def test_release_in_set_start_mode_moves_nothing(app):
+    grid, _, controller = app
+    controller.setMode("start")
+    press(controller, 2, 2)
+    releaseAt(controller, 7, 2)
+    assert grid.startNode is grid.getNode(2, 2)
+    assert row(grid, 2) == ["empty"] * 10
+
+
 def test_each_drag_follows_its_own_first_click(app):
     grid, _, controller = app
     press(controller, 0, 0)
